@@ -196,6 +196,11 @@ window_rule(
 	}
 )
 
+window_rule("MATLAB figures: float", {
+	class = "MATLAB R2026a Update 4",
+	title = "Figures",
+}, STYLE.floating)
+
 ----------------------------------------------------------
 --------------------- VIRTUALIZATION ---------------------
 ----------------------------------------------------------
