@@ -16,17 +16,6 @@ Scope {
             hoverToggleEnabled: true,
             backgrounds: {} // Unset colors keep core/Theme.qml defaults.
             ,
-            dns: {
-                providers: [
-                    {
-                        id: "quad9",
-                        label: "Quad9",
-                        ipv4: ["9.9.9.9", "149.112.112.112"],
-                        ipv6: ["2620:fe::fe", "2620:fe::9"]
-                    }
-                ],
-                preferredProvider: "quad9"
-            },
             vpn: {
                 routerManagedSsids: [],
                 schoolService: "",

@@ -35,7 +35,7 @@ ColumnLayout {
         if (dns.kind === "mixed" || dns.source === "mixed")
             return "Auto · Mixed DNS";
         const source = dns.source === "vpn" ? "VPN DNS" : dns.source === "network" ? "Network DNS" : "DNS";
-        return "Auto · " + source + (["nextdns", "quad9"].includes(dns.kind) ? ": " + dns.name : "");
+        return "Auto · " + source + (dns.kind === "nextdns" ? ": " + dns.name : "");
     }
     property bool isHome: false
     readonly property bool homeLocked: root.isHome || root.record.home === true

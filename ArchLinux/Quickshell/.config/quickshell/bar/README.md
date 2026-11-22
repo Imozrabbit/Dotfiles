@@ -119,16 +119,8 @@ Proton paths before enabling Proton Manager.
     "tooltips": "#CC1F1F1F"
   },
   "dns": {
-    "providers": [
-      {
-        "id": "quad9",
-        "label": "Quad9",
-        "tls": false,
-        "ipv4": ["9.9.9.9", "149.112.112.112"],
-        "ipv6": ["2620:fe::fe", "2620:fe::9"]
-      }
-    ],
-    "preferredProvider": "quad9"
+    "providers": [],
+    "preferredProvider": ""
   },
   "vpn": {
     "routerManagedSsids": [],
@@ -369,8 +361,8 @@ color/alpha with `backgrounds.tooltips`; the default remains unchanged.
 | `launchers[].leftCommand` / `rightCommand` | Program plus arguments for each click, e.g. `["qt6ct"]`. Omitted or `[]` does nothing. No shell expansion. |
 | `mouseBattery.name` | Name displayed in the mouse tooltip. Default: `WLMouse Beast X`; does not change device detection. |
 | `openAiUsage.display` | Quota remaining on the chip: `weekly` (default), `fiveHour`, or `both`. Both shows weekly first, then 5-hour, separated by a dot. Calendar/timer icons identify each period. |
-| `dns.providers` | DNS choices in addition to built-in Default. Defaults to Quad9 only. Entries have a unique `id`, `label`, and `ipv4`/`ipv6` address lists. Optional `tls: true` requires `IP#TLS-hostname` entries and enables strict DoT without plaintext fallback. Invalid entries are hidden with a configuration warning. `[]` leaves only Default. |
-| `dns.preferredProvider` | Suggested choice for new non-home networks; default `quad9`. Unknown IDs fall back to the first valid provider or Default. Does not rewrite existing profiles. |
+| `dns.providers` | DNS choices in addition to built-in Auto. Defaults to `[]` (Auto only). Entries have a unique `id`, `label`, and `ipv4`/`ipv6` address lists. Optional `tls: true` requires `IP#TLS-hostname` entries and enables strict DoT without plaintext fallback. Invalid entries are hidden with a configuration warning. |
+| `dns.preferredProvider` | Suggested provider ID for new non-home networks. If unset or unknown, suggests the first valid provider, or Auto if none. Does not rewrite existing profiles. |
 | `vpn.routerManagedSsids` | Exact Wi-Fi names where your router is configured for VPN. Default: `[]`. A matching name is **not proof** the router VPN is working. Local VPN takes priority, but tooltip retains router context. |
 | `vpn.schoolService` | OpenFortiVPN system service to observe, e.g. `openfortivpn@Unistra.service`. Default: `""` (disabled; no school queries). Requires a `Type=notify` unit, as shipped by OpenFortiVPN. Never starts/stops the service or reads its credentials. |
 | `vpn.schoolInterface` | Dedicated school PPP interface to check alongside service readiness. Default: `ppp0`; set to your actual school interface. Must not refer to an unrelated PPP tunnel. |

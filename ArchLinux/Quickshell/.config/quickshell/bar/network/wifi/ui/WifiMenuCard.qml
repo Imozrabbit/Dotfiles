@@ -120,7 +120,7 @@ Item {
                 Label {
                     visible: root.controller.dnsPromptUuid !== ""
                     Layout.fillWidth: true
-                    text: root.homeSsids.includes(root.controller.currentSsid) ? "Home network uses router DNS." : "Choose DNS for this new network. Suggested: " + (root.controller.dns.providers.find(provider => provider.id === root.controller.dns.preferredProvider)?.label || "Default") + "."
+                    text: root.homeSsids.includes(root.controller.currentSsid) ? "Home network uses router DNS." : "Choose DNS for this new network. Suggested: " + (root.controller.dns.providers.find(provider => provider.id === root.controller.dns.preferredProvider)?.label || "Auto") + "."
                     color: root.style.foreground
                     font.family: root.style.textFont
                     wrapMode: Text.Wrap

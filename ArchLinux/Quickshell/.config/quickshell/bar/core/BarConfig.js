@@ -97,7 +97,7 @@ function resolveConfig(defaults, text, previous) {
         edgeSpacing: defaults.edgeSpacing,
         hoverToggleEnabled: defaults.hoverToggleEnabled,
         backgrounds: backgroundSettings(defaults.backgrounds),
-        dns: Object.assign({providers: [{id:"quad9",label:"Quad9",ipv4:["9.9.9.9","149.112.112.112"],ipv6:["2620:fe::fe","2620:fe::9"]}], preferredProvider:"quad9"}, defaults.dns || {}),
+        dns: Object.assign({ providers: [], preferredProvider: "" }, defaults.dns || {}),
         launchers: launcherEntries(defaults.launchers || []),
         mouseBattery: Object.assign({}, defaults.mouseBattery),
         openAiUsage: { display: defaults.openAiUsage?.display || "weekly" },

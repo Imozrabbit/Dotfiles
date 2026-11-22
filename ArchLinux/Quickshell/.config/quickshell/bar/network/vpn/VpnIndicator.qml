@@ -58,7 +58,6 @@ RowLayout {
         radius: 2.5
         color: ({
                 nextdns: "#8FB7AB",
-                quad9: "#D8D8D8",
                 router: "#9EB5C6",
                 vpn: "#D8D8D8",
                 other: "#D8D8D8",

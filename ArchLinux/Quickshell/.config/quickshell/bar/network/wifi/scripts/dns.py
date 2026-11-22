@@ -13,9 +13,8 @@ import ssl
 import time
 from contextlib import ExitStack
 
-QUAD9 = {"ipv4": ["9.9.9.9", "149.112.112.112"], "ipv6": ["2620:fe::fe", "2620:fe::9"]}
 METHODS = {"auto", "manual", "dhcp"}
-DEFAULT_PROVIDERS = [{"id": "quad9", "label": "Quad9", **QUAD9}]
+DEFAULT_PROVIDERS = []
 
 
 class DnsError(Exception):

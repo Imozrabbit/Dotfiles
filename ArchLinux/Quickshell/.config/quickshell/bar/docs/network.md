@@ -15,10 +15,9 @@ remain separate actions.
 Closing the card or switching profiles also discards pending edits. Confirm applies:
 
 - **Auto:** accepts network-advertised DNS for supported IPv4/IPv6 methods and disables per-connection DoT.
-- **Quad9:** sets Quad9 IPv4/IPv6 addresses, ignores automatically supplied DNS, and disables per-connection DoT.
-- **TLS providers:** preserve each `IP#TLS-hostname` and enable strict per-connection
-  DoT. Switching back to Default/Quad9 clears this strict setting.
-- Other configured providers use their specified addresses. Auto is built-in.
+- **TLS providers:** use the configured `IP#TLS-hostname` entries instead of
+  network-advertised DNS and enable strict per-connection DoT.
+- Other configured providers use their specified addresses with per-connection DoT disabled.
 
 Disconnected profiles use the confirmed choice next time. No deliberate reconnect occurs.
 
@@ -28,14 +27,14 @@ fails, reconnect when convenient. NetworkManager may require a running Polkit ag
 Existing custom DNS leaves provider segments unselected and remains unchanged until
 you explicitly confirm a replacement. Unrecognized server formats are treated as
 Custom, not errors; use Advanced Settings to edit them rather than replace them.
-Captive portals and private network names may need Default DNS.
+Captive portals and private network names may need Auto.
 
 ### New-network prompt
 
 After this panel successfully creates/connects a new non-home profile, its DNS
-selector opens. `dns.preferredProvider` suggests a choice (Quad9 by default);
-nothing is automatically applied. **Later** keeps current DNS. Reconnecting
-saved profiles and external connections do not trigger this prompt.
+selector opens with a suggestion. Nothing is automatically applied. **Later**
+keeps current DNS. Reconnecting saved profiles and external connections do not
+trigger this prompt.
 
 ### Home exception
 
@@ -54,12 +53,11 @@ changes the router's upstream DNS.
 
 ### Configured providers
 
-Use global `dns.providers` entries with `id`, `label`, `ipv4`, and `ipv6` lists;
-see the complete JSON example in [README](../README.md). Omitted configuration
-keeps Quad9. An explicit list replaces the defaults; `[]` leaves only Default.
-`dns.preferredProvider` falls back to the first accepted provider or Default if
-its ID is unavailable. Removing/changing a provider does not rewrite saved DNS;
-unmatched saved addresses appear as Custom. Recognition uses address sets, TLS
+Use global `dns.providers` entries with `id`, `label`, `ipv4`, and `ipv6` lists.
+If omitted or empty, only Auto is available. `dns.preferredProvider` suggests
+the first accepted provider or Auto if its ID is unset or unavailable.
+Removing/changing a provider does not rewrite saved DNS; unmatched saved
+addresses appear as Custom. Recognition uses address sets, TLS
 hostnames, and DoT mode, not stored provider IDs; equivalent definitions resolve
 to the first matching entry. Existing opportunistic DoT remains Custom.
 
@@ -79,8 +77,7 @@ Hostname case and IPv6 spelling are normalized; profile hostnames are never disc
 ### NextDNS over TLS
 
 Add this `dns` section to host-local `bar-local.json`, replacing **all four**
-`abcdef` placeholders with the profile ID from your NextDNS setup page. The list
-replaces defaults, so Quad9 is included explicitly:
+`PROFILE-ID` placeholders with the profile ID from your NextDNS setup page:
 
 ```json
 {
@@ -90,14 +87,8 @@ replaces defaults, so Quad9 is included explicitly:
         "id": "nextdns",
         "label": "NextDNS",
         "tls": true,
-        "ipv4": ["45.90.28.0#abcdef.dns.nextdns.io", "45.90.30.0#abcdef.dns.nextdns.io"],
-        "ipv6": ["2a07:a8c0::#abcdef.dns.nextdns.io", "2a07:a8c1::#abcdef.dns.nextdns.io"]
-      },
-      {
-        "id": "quad9",
-        "label": "Quad9",
-        "ipv4": ["9.9.9.9", "149.112.112.112"],
-        "ipv6": ["2620:fe::fe", "2620:fe::9"]
+        "ipv4": ["45.90.28.0#PROFILE-ID.dns.nextdns.io", "45.90.30.0#PROFILE-ID.dns.nextdns.io"],
+        "ipv6": ["2a07:a8c0::#PROFILE-ID.dns.nextdns.io", "2a07:a8c1::#PROFILE-ID.dns.nextdns.io"]
       }
     ],
     "preferredProvider": "nextdns"
@@ -109,8 +100,9 @@ Requires NetworkManager with `IP#hostname` DNS support, its `systemd-resolved`
 DNS backend, and `busctl` for a read-only backend check before saving strict DoT.
 Unsupported/unverifiable backends reject the save rather than silently ignoring
 encryption. NetworkManager sets `connection.dns-over-tls=yes` (strict, no plaintext
-fallback); blocked TCP port 853 can prevent resolution. Choose Default explicitly
-when needed, for example to sign into a captive portal. No automatic downgrade.
+fallback); blocked TCP port 853 can prevent resolution. Choose **Auto → Confirm**
+explicitly when needed, for example to sign into a captive portal. Auto can use
+unencrypted DNS; the bar never switches to it on a DoT failure.
 
 The TLS hostname verifies the server certificate and selects the NextDNS account
 profile; bare NextDNS IPs do not reproduce that configuration. Profile IDs belong
@@ -137,9 +129,9 @@ active card, Auto may show **VPN DNS: NextDNS**, **Network DNS**, **Mixed DNS** 
 **DNS unavailable**. On inactive cards, **Auto · Network DNS** describes the
 action, not an observed connection. Live status never changes the selection.
 
-Quad9 does not enable encryption. Strict DoT applies only to the selected Wi-Fi
-link; VPN DNS can take precedence. A saved setting or successful reapply does
-not prove live end-to-end TLS. VPN/Tailscale profiles and routes stay untouched;
+Strict DoT applies only to the selected Wi-Fi link; VPN DNS can take precedence.
+A saved setting or successful reapply does not prove live end-to-end TLS.
+VPN/Tailscale profiles and routes stay untouched;
 domain-specific split DNS is excluded from ordinary Internet DNS classification.
 Use `resolvectl status` to inspect routing.
 
@@ -155,7 +147,7 @@ WireGuard outside NetworkManager is not detected.
 | --- | --- |
 | Mint | NextDNS |
 | Blue | Router DNS; requires physical-interface gateway evidence |
-| Neutral | Quad9, VPN DNS, or other DNS |
+| Neutral | VPN DNS or other DNS |
 | Purple | Mixed categories |
 | Muted red | Unavailable |
 
