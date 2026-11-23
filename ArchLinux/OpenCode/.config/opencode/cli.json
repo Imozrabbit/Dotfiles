@@ -1,7 +1,8 @@
 {
     "$schema": "https://opencode.ai/v2/cli.json",
     "theme": {
-        "name": "system"
+        "name": "system",
+        "mode": "system"
     },
     "leader": {
         "timeout": 2000
@@ -26,7 +27,7 @@
     "diffs": {
         "source": "working",
         "wrap": "word",
-        "single": false,
+        "single": true,
         "tree": true
     },
     "session": {
@@ -59,5 +60,8 @@
     "terminal": {
         "title": true,
         "copy": "select"
+    },
+    "debug": {
+      "devtools": false
     }
 }
