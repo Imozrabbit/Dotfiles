@@ -3,7 +3,7 @@
 
 Run from the Calendar source root: python3 -I -B tools/package-release.py
 Requires Linux x86_64, Python 3.11+, Make, g++, binutils/readelf, pkg-config,
-libical and Qt6Core/Qt6Network development files. Uses the existing Makefile
+libical, libarchive and Qt6Core/Qt6Network development files. Uses the existing Makefile
 in private staging, not the live parse directory. Tests and source stay local.
 """
 import argparse

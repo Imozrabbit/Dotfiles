@@ -4,6 +4,10 @@ import "services"
 import "ui"
 
 ShellRoot {
+    AppearanceSettings {
+        id: appearanceSettings
+    }
+
     CalendarService {
         id: calendarBackend
     }
@@ -15,6 +19,7 @@ ShellRoot {
     CalendarWindow {
         id: calendarWindow
         calendarService: calendarBackend
+        appearance: appearanceSettings
     }
 
     IpcHandler {

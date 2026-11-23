@@ -7,11 +7,13 @@ import "../services" as Services
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var calendarService
     required property date selectedDate
     required property date now
-    property int weeksPerPage: 3
+    property int weeksPerPage: root.style.views.monthWeeksPerPage
     property string selectedEventUid: ""
     property date visibleDate: CalendarMath.weekStart(selectedDate)
     property date pendingPositionDate: selectedDate
@@ -27,7 +29,7 @@ Item {
     readonly property var rangeHolidays: occurrenceRange.holidays
     readonly property var weeks: buildWeeks()
     readonly property real dayWidth: width / 7
-    readonly property var monthColors: ["#60a5fa", "#818cf8", "#a78bfa", "#e879f9", "#f472b6", "#fb7185", "#fb923c", "#fbbf24", "#a3e635", "#4ade80", "#2dd4bf", "#22d3ee"]
+    readonly property var monthColors: root.style.monthColors
     property real nominalWeekHeight: 0
     property bool extendingBuffer: false
     property real pendingPositionOffset: 0
@@ -46,7 +48,7 @@ Item {
         text: occurrenceRange.errorMessage
         visible: text.length > 0
         textFormat: Text.PlainText
-        color: Theme.currentTime
+        color: root.style.currentTime
     }
 
     function clearSelection() {
@@ -67,7 +69,7 @@ Item {
     }
 
     function resetZoom() {
-        root.setZoom(3);
+        root.setZoom(root.style.views.monthWeeksPerPage);
     }
 
     function resetPosition(date) {
@@ -339,7 +341,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData
                 horizontalAlignment: Text.AlignHCenter
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1
                 font.weight: Font.DemiBold
@@ -412,7 +414,7 @@ Item {
                 anchors.bottom: parent.bottom
                 visible: Zoom.separatorVisible(viewportY, pageFlickable.height, height)
                 height: 1
-                color: Theme.border
+                color: root.style.border
             }
 
             Repeater {
@@ -440,7 +442,7 @@ Item {
                         anchors.left: parent.left
                         width: dayColumn.index === 0 ? 0 : 1
                         height: parent.height
-                        color: Theme.grid
+                        color: root.style.grid
                     }
 
                     Rectangle {
@@ -449,12 +451,12 @@ Item {
                         width: 24
                         height: 20
                         radius: 10
-                        color: dayColumn.today ? Theme.currentTime : "transparent"
+                        color: dayColumn.today ? root.style.currentTime : "transparent"
 
                         Text {
                             anchors.centerIn: parent
                             text: Qt.formatDate(dayColumn.modelData.date, "d")
-                            color: dayColumn.today ? Theme.background : Theme.text
+                            color: dayColumn.today ? root.style.background : root.style.text
                             font.pixelSize: 12
                             font.weight: dayColumn.today ? Font.DemiBold : Font.Normal
                         }
@@ -516,8 +518,8 @@ Item {
                                 anchors.rightMargin: monthEvent.conflicted ? 18 : 4
                                 text: root.eventLabel(parent.modelData)
                                 textFormat: Text.PlainText
-                                color: Theme.text
-                                font.family: Theme.font
+                                color: root.style.text
+                                font.family: root.style.font
                                 font.pixelSize: 9
                                 font.weight: Font.Medium
                                 elide: Text.ElideRight
@@ -533,7 +535,7 @@ Item {
                                 width: 13
                                 height: 13
                                 radius: 7
-                                color: Theme.currentTime
+                                color: root.style.currentTime
                                 z: 1
 
                                 Text {
@@ -541,7 +543,7 @@ Item {
                                     x: (parent.width - conflictMetrics.tightBoundingRect.width) / 2 - conflictMetrics.tightBoundingRect.x
                                     y: (parent.height - conflictMetrics.tightBoundingRect.height) / 2 - conflictMetrics.tightBoundingRect.y - baselineOffset
                                     text: "!"
-                                    color: Theme.background
+                                    color: root.style.background
                                     font.pixelSize: 9
                                     font.weight: Font.Bold
 
@@ -575,7 +577,7 @@ Item {
                         color: "transparent"
                         radius: 3
                         border.width: 2
-                        border.color: "#b5aa96"
+                        border.color: root.style.holiday
                     }
 
                     Text {
@@ -587,8 +589,7 @@ Item {
                         visible: dayColumn.modelData.holidays.length > 0
                         text: CalendarMath.holidayLabel(dayColumn.modelData.holidays)
                         textFormat: Text.PlainText
-                        //color: Theme.accent
-                        color: "#b5aa96"
+                        color: root.style.holiday
                         font.pixelSize: 12
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
@@ -603,7 +604,7 @@ Item {
                         opacity: 0.9
                         radius: 3
                         border.width: 1
-                        border.color: Theme.currentTime
+                        border.color: root.style.currentTime
                     }
                 }
             }

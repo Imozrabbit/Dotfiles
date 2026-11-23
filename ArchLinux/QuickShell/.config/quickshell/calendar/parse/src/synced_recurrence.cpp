@@ -218,8 +218,7 @@ void restoreSyncedRecurrence(Event &event) {
     for (auto *property = icalcomponent_get_first_property(component, ICAL_X_PROPERTY); property;
          property       = icalcomponent_get_next_property(component, ICAL_X_PROPERTY)) {
         const QString name = QString::fromUtf8(icalproperty_get_x_name(property));
-        if (name.startsWith("X-QUICKSHELL-GROUP-", Qt::CaseInsensitive)
-            || name.compare("X-QUICKSHELL-TIMEZONE", Qt::CaseInsensitive) == 0)
+        if (name.startsWith("X-QUICKSHELL-GROUP-", Qt::CaseInsensitive) || name.compare("X-QUICKSHELL-TIMEZONE", Qt::CaseInsensitive) == 0)
             return;
         if (name.compare("X-QUICKSHELL-RECURRENCE", Qt::CaseInsensitive) == 0) {
             if (!encoded.isEmpty())
@@ -330,8 +329,7 @@ bool syncedEventFromJson(const QJsonObject &input, Event &event, std::string &er
         return false;
     }
     if (event.recurrence.empty() && object.contains("timezone")) {
-        if (object.value("allDay").toBool() || !object.value("timezone").isString() || object.value("timezone").toString().isEmpty()
-            || !QTimeZone(object.value("timezone").toString().toUtf8()).isValid()) {
+        if (object.value("allDay").toBool() || !object.value("timezone").isString() || object.value("timezone").toString().isEmpty() || !QTimeZone(object.value("timezone").toString().toUtf8()).isValid()) {
             error = "Saved timezone is invalid";
             return false;
         }

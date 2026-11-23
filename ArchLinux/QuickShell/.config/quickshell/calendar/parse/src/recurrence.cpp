@@ -317,8 +317,8 @@ bool reminderInRange(const QJsonObject &event, qint64 startMs, qint64 from, qint
 bool expandIcalMaster(const QJsonObject &master, qint64 rangeStart, qint64 rangeEnd,
                       QJsonArray &output, QJsonArray &warnings, int &work, qint64 &outputBytes, QString &error, bool forReminders) {
     const qint64 deadlineEnd = rangeEnd;
-    qint64 leadMs = 0;
-    bool hasReminders = !master.value("reminders").toArray().isEmpty();
+    qint64 leadMs            = 0;
+    bool hasReminders        = !master.value("reminders").toArray().isEmpty();
     if (forReminders && !reminderLead(master, leadMs, error))
         return false;
     const QString uid = master.value("uid").toString();
@@ -368,16 +368,17 @@ bool expandIcalMaster(const QJsonObject &master, qint64 rangeStart, qint64 range
         return warn("Recurrence master needs DTSTART and at most one end/duration");
     const auto startValue  = icalproperty_get_dtstart(startProperty);
     const bool implicitEnd = !endProperty && !durationProperty;
-    auto endValue         = endProperty ? icalproperty_get_dtend(endProperty) : implicitEnd ? startValue : icalcomponent_get_dtend(base);
-    if (implicitEnd && startValue.is_date) icaltime_adjust(&endValue, 1, 0, 0, 0);
+    auto endValue          = endProperty ? icalproperty_get_dtend(endProperty) : implicitEnd ? startValue
+                                                                                             : icalcomponent_get_dtend(base);
+    if (implicitEnd && startValue.is_date)
+        icaltime_adjust(&endValue, 1, 0, 0, 0);
     const auto original    = icalInstant(calendar.get(), startProperty, startValue);
     const auto originalEnd = durationProperty
                                  ? icalDurationEnd(calendar.get(), startProperty, startValue, icalproperty_get_duration(durationProperty))
-                                  : icalInstant(calendar.get(), endProperty ? endProperty : startProperty, endValue);
-    if (!original.isValid() || !originalEnd.isValid() || originalEnd < original
-        || (originalEnd == original && !implicitEnd) || startValue.is_date != endValue.is_date)
+                                 : icalInstant(calendar.get(), endProperty ? endProperty : startProperty, endValue);
+    if (!original.isValid() || !originalEnd.isValid() || originalEnd < original || (originalEnd == original && !implicitEnd) || startValue.is_date != endValue.is_date)
         return warn("Invalid recurrence master dates/timezone");
-    const bool allDay     = startValue.is_date;
+    const bool allDay  = startValue.is_date;
     const auto inRange = [&](const QDateTime &start, const QDateTime &end) {
         const auto from = start.toMSecsSinceEpoch(), until = end.toMSecsSinceEpoch();
         return from < rangeEnd && (until > rangeStart || (from == until && from >= rangeStart));
@@ -420,15 +421,15 @@ bool expandIcalMaster(const QJsonObject &master, qint64 rangeStart, qint64 range
             auto *span  = icalcomponent_get_first_property(component, ICAL_DURATION_PROPERTY);
             if (!from || (until && span))
                 return warn("Override needs DTSTART and at most one end/duration");
-            const auto fromValue  = icalproperty_get_dtstart(from);
-            const bool implicit = !until && !span;
-            auto untilValue = until ? icalproperty_get_dtend(until) : fromValue;
-            if (implicit && fromValue.is_date) icaltime_adjust(&untilValue, 1, 0, 0, 0);
-            replacement.start     = icalInstant(calendar.get(), from, fromValue);
-            replacement.end       = span ? icalDurationEnd(calendar.get(), from, fromValue, icalproperty_get_duration(span))
-                                         : icalInstant(calendar.get(), until ? until : from, untilValue);
-            if (!replacement.start.isValid() || !replacement.end.isValid() || replacement.end < replacement.start
-                || (replacement.end == replacement.start && !implicit) || fromValue.is_date != allDay || (until && untilValue.is_date != allDay))
+            const auto fromValue = icalproperty_get_dtstart(from);
+            const bool implicit  = !until && !span;
+            auto untilValue      = until ? icalproperty_get_dtend(until) : fromValue;
+            if (implicit && fromValue.is_date)
+                icaltime_adjust(&untilValue, 1, 0, 0, 0);
+            replacement.start = icalInstant(calendar.get(), from, fromValue);
+            replacement.end   = span ? icalDurationEnd(calendar.get(), from, fromValue, icalproperty_get_duration(span))
+                                     : icalInstant(calendar.get(), until ? until : from, untilValue);
+            if (!replacement.start.isValid() || !replacement.end.isValid() || replacement.end < replacement.start || (replacement.end == replacement.start && !implicit) || fromValue.is_date != allDay || (until && untilValue.is_date != allDay))
                 return warn("Invalid override dates/timezone");
             if (allDay) {
                 replacement.data["start"] = QDate(fromValue.year, fromValue.month, fromValue.day).toString(Qt::ISODate);
@@ -442,7 +443,7 @@ bool expandIcalMaster(const QJsonObject &master, qint64 rangeStart, qint64 range
             for (const int minutes : simpleDisplayReminders(component))
                 reminders.append(QJsonObject{{"minutesBefore", minutes}});
             replacement.data["reminders"] = reminders;
-            hasReminders = hasReminders || !reminders.isEmpty();
+            hasReminders                  = hasReminders || !reminders.isEmpty();
             if (forReminders && !reminderLead(replacement.data, leadMs, error))
                 return false;
         }
@@ -654,8 +655,7 @@ bool validateRecurrenceMaster(const QJsonObject &master, QString &error) {
     }
     const auto start = timestamp(master.value("start"));
     const auto end   = timestamp(master.value("end"));
-    if (!start.isValid() || !end.isValid() || end < start
-        || (end == start && !(master.contains("ical") && master.value("readOnly").toBool())))
+    if (!start.isValid() || !end.isValid() || end < start || (end == start && !(master.contains("ical") && master.value("readOnly").toBool())))
         return fail(error, "Event dates or duration are invalid");
     if ((master.contains("recurrence") || master.contains("timezone")) && (!master.value("timezone").isString() || !QTimeZone(master.value("timezone").toString().toUtf8()).isValid()))
         return fail(error, "Saved timezone is invalid");
@@ -706,7 +706,7 @@ bool expandCalendarRange(const QJsonObject &request, QJsonObject &result, QStrin
     error.clear();
     if (request.contains("forReminders") && !request.value("forReminders").isBool())
         return fail(error, "Reminder query mode is invalid");
-    const bool forReminders = request.value("forReminders").toBool();
+    const bool forReminders    = request.value("forReminders").toBool();
     const double from          = request.value("rangeStartMs").toDouble(NAN);
     const double until         = request.value("rangeEndMs").toDouble(NAN);
     constexpr double dateLimit = 253402300800000.0;
@@ -739,7 +739,7 @@ bool expandCalendarRange(const QJsonObject &request, QJsonObject &result, QStrin
             return false;
         if (forReminders && master.value("reminders").toArray().isEmpty())
             continue;
-        const qint64 masterRangeEnd = forReminders ? std::min(253402300800000LL, rangeEnd + leadMs) : rangeEnd;
+        const qint64 masterRangeEnd  = forReminders ? std::min(253402300800000LL, rangeEnd + leadMs) : rangeEnd;
         const bool allDay            = master.value("allDay").toBool();
         const QTimeZone zone         = allDay ? QTimeZone::systemTimeZone()
                                               : QTimeZone(master.value("timezone").toString().toUtf8());
@@ -750,8 +750,7 @@ bool expandCalendarRange(const QJsonObject &request, QJsonObject &result, QStrin
         const qint64 duration        = original.msecsTo(originalEnd);
         const qint64 occurrenceBytes = QJsonDocument(master).toJson(QJsonDocument::Compact).size() + 256 + uid.toUtf8().size() * 3;
         const auto append            = [&](const QDateTime &start, const QDateTime &end, const QDate &day, bool recurring) {
-            if (start.toMSecsSinceEpoch() >= masterRangeEnd || end.toMSecsSinceEpoch() <= rangeStart
-                || (forReminders && !reminderInRange(master, start.toMSecsSinceEpoch(), rangeStart, rangeEnd)))
+            if (start.toMSecsSinceEpoch() >= masterRangeEnd || end.toMSecsSinceEpoch() <= rangeStart || (forReminders && !reminderInRange(master, start.toMSecsSinceEpoch(), rangeStart, rangeEnd)))
                 return;
             if (occurrences.size() >= 100000 || outputBytes + occurrenceBytes > 32 * 1024 * 1024 - 1024) {
                 outputLimit = true;

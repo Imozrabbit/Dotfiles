@@ -8,6 +8,8 @@ import "../services" as Services
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var calendarService
     required property date selectedDate
@@ -17,7 +19,7 @@ Item {
     signal createRequested(var defaults)
 
     property string selectedEventUid: ""
-    property int zoomPercent: 100
+    property int zoomPercent: root.style.views.agendaZoomPercent
     readonly property real zoomScale: zoomPercent / 100
     readonly property date rangeStart: CalendarMath.dayStart(selectedDate)
     readonly property date rangeEnd: CalendarMath.addDays(rangeStart, 14)
@@ -38,7 +40,7 @@ Item {
         text: occurrenceRange.errorMessage
         visible: text.length > 0
         textFormat: Text.PlainText
-        color: Theme.currentTime
+        color: root.style.currentTime
     }
 
     function clearSelection() {
@@ -67,7 +69,7 @@ Item {
     }
 
     function resetZoom() {
-        root.setZoom(100);
+        root.setZoom(root.style.views.agendaZoomPercent);
     }
 
     onSelectedDateChanged: root.resetPosition()
@@ -161,14 +163,14 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        color: dayRow.index % 2 === 0 ? Theme.background : Theme.surface
+                        color: dayRow.index % 2 === 0 ? root.style.background : root.style.surface
                         opacity: dayRow.index % 2 === 0 ? 1 : 0.32
                     }
 
                     Rectangle {
                         anchors.fill: parent
                         visible: dayRow.modelData.holidays.length > 0
-                        color: Theme.accent
+                        color: root.style.accent
                         opacity: 0.06
                     }
 
@@ -177,7 +179,7 @@ Item {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: 1
-                        color: Theme.border
+                        color: root.style.border
                     }
 
                     MouseArea {
@@ -206,7 +208,7 @@ Item {
                             x: 4
                             y: 12 * root.zoomScale
                             text: Qt.formatDate(dayRow.modelData.date, "ddd").toUpperCase()
-                            color: dayRow.holiday ? "#b5aa96" : dayRow.today ? Theme.currentTime : Theme.textMuted
+                            color: dayRow.holiday ? root.style.holiday : dayRow.today ? root.style.currentTime : root.style.textMuted
                             font.pixelSize: 10 * root.zoomScale
                             font.letterSpacing: 1
                             font.weight: Font.DemiBold
@@ -218,12 +220,12 @@ Item {
                             width: 78 * root.zoomScale
                             height: 28 * root.zoomScale
                             radius: 14 * root.zoomScale
-                            color: dayRow.today ? Theme.currentTime : "transparent"
+                            color: dayRow.today ? root.style.currentTime : "transparent"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: Qt.formatDate(dayRow.modelData.date, "MMM d")
-                                color: dayRow.holiday ? "#b5aa96" : dayRow.today ? Theme.background : Theme.text
+                                color: dayRow.holiday ? root.style.holiday : dayRow.today ? root.style.background : root.style.text
                                 font.pixelSize: 14 * root.zoomScale
                                 font.weight: Font.DemiBold
                             }
@@ -238,7 +240,7 @@ Item {
                         visible: dayRow.holiday
                         text: CalendarMath.holidayLabel(dayRow.modelData.holidays)
                         textFormat: Text.PlainText
-                        color: "#b5aa96"
+                        color: root.style.holiday
                         font.pixelSize: 12 * root.zoomScale
                         font.weight: Font.Medium
                         font.italic: true
@@ -292,7 +294,7 @@ Item {
                                     width: 170 * root.zoomScale
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.eventTimeLabel(parent.modelData)
-                                    color: Theme.textMuted
+                                    color: root.style.textMuted
                                     font.pixelSize: 10 * root.zoomScale
                                     font.weight: Font.Medium
                                     elide: Text.ElideRight
@@ -304,7 +306,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: parent.modelData.location ? parent.modelData.title + "  ·  " + parent.modelData.location : parent.modelData.title
                                     textFormat: Text.PlainText
-                                    color: Theme.text
+                                    color: root.style.text
                                     font.pixelSize: 12 * root.zoomScale
                                     font.weight: Font.Medium
                                     elide: Text.ElideRight
@@ -319,7 +321,7 @@ Item {
                                     width: 14 * root.zoomScale
                                     height: 14 * root.zoomScale
                                     radius: 7 * root.zoomScale
-                                    color: Theme.currentTime
+                                    color: root.style.currentTime
                                     z: 1
 
                                     Text {
@@ -327,7 +329,7 @@ Item {
                                         x: (parent.width - conflictMetrics.tightBoundingRect.width) / 2 - conflictMetrics.tightBoundingRect.x
                                         y: (parent.height - conflictMetrics.tightBoundingRect.height) / 2 - conflictMetrics.tightBoundingRect.y - baselineOffset
                                         text: "!"
-                                        color: Theme.background
+                                        color: root.style.background
                                         font.pixelSize: 10 * root.zoomScale
                                         font.weight: Font.Bold
 
@@ -358,7 +360,7 @@ Item {
                             Layout.preferredHeight: visible ? 40 * root.zoomScale : 0
                             verticalAlignment: Text.AlignVCenter
                             text: "No events"
-                            color: Theme.textMuted
+                            color: root.style.textMuted
                             font.pixelSize: 12 * root.zoomScale
                             font.italic: true
                         }

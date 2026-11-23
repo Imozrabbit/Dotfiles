@@ -5,6 +5,7 @@ update.sh
 deployment/deploy.py
 deployment/release_archive.py
 release-files.txt
+common/Appearance.js
 common/CalendarMath.js
 common/ColorPresets.js
 common/EventMutation.js
@@ -13,13 +14,16 @@ common/Recurrence.js
 common/ReminderSchedule.js
 common/Theme.js
 common/Zoom.js
+services/AppearanceSettings.qml
 services/CalendarCalDavService.qml
 services/CalendarConflictManager.qml
 services/CalendarConflictService.qml
+services/CalendarExportService.qml
 services/CalendarImportService.qml
 services/CalendarProfileStore.qml
 services/CalendarService.qml
 services/CalendarSubscriptionService.qml
+services/CalendarZipImportService.qml
 services/ColorPresetStore.qml
 services/ImportedCalendarStore.qml
 services/OccurrenceRangeStore.qml
@@ -27,8 +31,10 @@ services/ProfileRegistryStore.qml
 services/ReminderService.qml
 ui/ActionButton.qml
 ui/AgendaView.qml
+ui/CalendarExportDialog.qml
 ui/CalendarManagerPanel.qml
 ui/CalendarWindow.qml
+ui/CalendarZipImportDialog.qml
 ui/ColorPresetPopup.qml
 ui/ConflictResolutionPanel.qml
 ui/EventCard.qml

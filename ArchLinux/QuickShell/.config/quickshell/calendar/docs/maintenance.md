@@ -117,18 +117,10 @@ settings. Managed intervals use the manager; see [refresh intervals](#preserve-r
 
 ### Saved color presets
 
-`color-presets.json` stores `{"version":1,"colors":[...]}` as machine-local preferences,
-not calendar data or credentials. First use seeds distinct colors from loaded profiles
-only when the file is missing. An existing empty palette is valid and must stay empty.
-Do not delete it as routine cleanup: a missing file will seed again.
-
-Save/remove actions persist immediately and independently of calendar Save/Cancel.
-Selecting or removing a preset does not rewrite calendar colors. Profile edits/removal
-do not discard saved swatches. Malformed/unreadable files are protected rather than
-replaced; failed writes keep the previous palette and show an error.
-
-Program update, confirmation and rollback do not target this state file. Preserve it
-with other user preferences; do not clear the whole `quickshell-calendar` state directory.
+Presets are machine-local and survive updates and rollback. Keep
+`${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-calendar/color-presets.json`
+when cleaning up: a missing file seeds swatches from your calendars, while a saved
+empty palette stays empty. Removing a swatch does not change any calendar's color.
 
 ### Panel-added CalDAV
 

@@ -6,14 +6,21 @@ ICAL_CFLAGS := $(shell pkg-config --cflags libical)
 ICAL_LIBS := $(shell pkg-config --libs libical)
 QT_CFLAGS := $(shell pkg-config --cflags Qt6Core Qt6Network) -fPIC
 QT_LIBS := $(shell pkg-config --libs Qt6Core Qt6Network)
+ARCHIVE_CFLAGS = $(shell pkg-config --cflags libarchive)
+ARCHIVE_LIBS = $(shell pkg-config --libs libarchive)
+ZIP_OBJECTS := output/calendar_export.o output/calendar_zip_input.o output/calendar_zip_import.o
 SUBSCRIPTION_OBJECTS := output/deployment.o output/subscriptions.o output/subscriptions_config.o output/subscriptions_settings.o output/subscriptions_removal.o output/local_import.o output/caldav_config.o output/caldav_settings.o output/caldav_sync.o output/caldav_removal.o output/caldav_conversion.o output/caldav_remote.o output/caldav_remote_create.o output/caldav_remote_review.o output/caldav_remote_delete.o output/caldav_attach.o
+SYNC_OBJECTS := output/sync_main.o $(SUBSCRIPTION_OBJECTS) $(ZIP_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
 QMLLINT ?= $(shell pkg-config --variable=bindir Qt6Qml)/qmllint
 
 convert: output/convert.o output/import_source.o output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o
 	$(CXX) $^ $(ICAL_LIBS) $(QT_LIBS) -o convert
 
-calendar-sync-helper: output/sync_main.o $(SUBSCRIPTION_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
-	$(CXX) $^ $(ICAL_LIBS) $(QT_LIBS) -o calendar-sync-helper
+calendar-sync-helper: $(SYNC_OBJECTS)
+	$(CXX) $^ $(ICAL_LIBS) $(QT_LIBS) $(ARCHIVE_LIBS) -o calendar-sync-helper
+
+output/export_replace_race: test/export_replace_race.cpp $(SYNC_OBJECTS)
+	$(CXX) $(CXXFLAGS) $^ $(ICAL_LIBS) $(QT_LIBS) $(ARCHIVE_LIBS) -Wl,--wrap=syscall -o $@
 
 output:
 	mkdir -p $@
@@ -30,8 +37,17 @@ output/helper.o: src/helper.cpp src/helper.h src/synced_recurrence.h | output
 output/calendar_json.o: src/calendar_json.cpp src/calendar_json.h src/helper.h src/series_group.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c src/calendar_json.cpp -o output/calendar_json.o
 
-output/sync_main.o: src/sync_main.cpp src/subscriptions.h src/caldav.h src/calendar_json.h src/helper.h src/recurrence.h src/series_group.h src/synced_recurrence.h src/series_conflict.h src/calendar_lock.h src/conflict_state.h src/conflict_limits.h src/series_resolution.h | output
+output/sync_main.o: src/sync_main.cpp src/calendar_export.h src/calendar_zip_import.h src/subscriptions.h src/caldav.h src/calendar_json.h src/helper.h src/recurrence.h src/series_group.h src/synced_recurrence.h src/series_conflict.h src/calendar_lock.h src/conflict_state.h src/conflict_limits.h src/series_resolution.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c src/sync_main.cpp -o output/sync_main.o
+
+output/calendar_export.o: src/calendar_export.cpp src/calendar_export.h src/calendar_zip_input.h src/caldav.h src/subscriptions.h | output
+	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) $(ARCHIVE_CFLAGS) -c $< -o $@
+
+output/calendar_zip_input.o: src/calendar_zip_input.cpp src/calendar_zip_input.h src/helper.h src/recurrence.h src/subscriptions.h | output
+	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) $(ARCHIVE_CFLAGS) -c $< -o $@
+
+output/calendar_zip_import.o: src/calendar_zip_import.cpp src/calendar_zip_import.h src/calendar_zip_input.h src/subscriptions.h src/caldav.h src/caldav_remote.h src/calendar_json.h src/helper.h src/removal_files.h | output
+	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c $< -o $@
 
 output/subscriptions.o: src/subscriptions.cpp src/subscriptions.h src/caldav.h | output
 	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c src/subscriptions.cpp -o $@
@@ -54,7 +70,7 @@ output/caldav_removal.o: src/caldav_removal.cpp src/caldav.h src/caldav_remote.h
 output/caldav_conversion.o: src/caldav_conversion.cpp src/caldav.h src/caldav_remote.h src/subscriptions.h src/calendar_json.h src/helper.h src/calendar_lock.h src/conflict_state.h src/series_conflict.h src/removal_files.h src/recurrence.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c $< -o $@
 
-output/caldav_remote.o: src/caldav_remote.cpp src/caldav_remote.h src/caldav.h src/subscriptions.h | output
+output/caldav_remote.o: src/caldav_remote.cpp src/caldav_remote.h src/caldav.h src/subscriptions.h src/helper.h | output
 	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c $< -o $@
 
 output/caldav_remote_create.o: src/caldav_remote_create.cpp src/caldav_remote.h src/caldav.h src/subscriptions.h | output
@@ -63,19 +79,19 @@ output/caldav_remote_create.o: src/caldav_remote_create.cpp src/caldav_remote.h 
 output/caldav_remote_review.o: src/caldav_remote_review.cpp src/caldav_remote.h src/caldav.h src/calendar_json.h src/helper.h src/series_group.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c $< -o $@
 
-output/caldav_attach.o: src/caldav_attach.cpp src/caldav.h src/caldav_remote.h src/calendar_json.h src/helper.h src/removal_files.h src/series_group.h src/synced_recurrence.h | output
+output/caldav_attach.o: src/caldav_attach.cpp src/caldav.h src/caldav_remote.h src/calendar_zip_input.h src/calendar_json.h src/helper.h src/removal_files.h src/series_group.h src/synced_recurrence.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c $< -o $@
 
 output/caldav_remote_delete.o: src/caldav_remote_delete.cpp src/caldav_remote.h src/caldav.h src/calendar_json.h src/helper.h src/calendar_lock.h src/removal_files.h src/conflict_state.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -c $< -o $@
 
-output/caldav_remote_test: test/caldav_remote_test.cpp src/caldav_remote.h output/conflict_main.o $(SUBSCRIPTION_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
-	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc $(filter %.cpp %.o,$^) $(ICAL_LIBS) $(QT_LIBS) -o $@
+output/caldav_remote_test: test/caldav_remote_test.cpp src/caldav_remote.h output/conflict_main.o $(SUBSCRIPTION_OBJECTS) $(ZIP_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
+	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc $(filter %.cpp %.o,$^) $(ICAL_LIBS) $(QT_LIBS) $(ARCHIVE_LIBS) -o $@
 
 output/subscriptions_config.o: src/subscriptions_config.cpp src/subscriptions.h | output
 	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c src/subscriptions_config.cpp -o $@
 
-output/subscriptions_settings.o: src/subscriptions_settings.cpp src/subscriptions.h | output
+output/subscriptions_settings.o: src/subscriptions_settings.cpp src/subscriptions.h src/removal_files.h | output
 	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c src/subscriptions_settings.cpp -o $@
 
 output/subscriptions_removal.o: src/subscriptions_removal.cpp src/subscriptions.h src/caldav.h src/removal_files.h | output
@@ -108,14 +124,14 @@ output/series_resolution.o: src/series_resolution.cpp src/series_resolution.h sr
 output/group_codec_bridge: test/group_codec_bridge.cpp src/series_group.cpp src/series_group.h src/calendar_lock.h output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o
 	$(CXX) $(CXXFLAGS) -DCALENDAR_GROUP_TEST_HOOKS $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc test/group_codec_bridge.cpp src/series_group.cpp output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o $(ICAL_LIBS) $(QT_LIBS) -o $@
 
-output/sync_group_test_helper: output/sync_main.o $(SUBSCRIPTION_OBJECTS) src/series_group.cpp src/series_group.h src/calendar_lock.h output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_conflict.o output/series_resolution.o
-	$(CXX) $(CXXFLAGS) -DCALENDAR_GROUP_TEST_HOOKS $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc output/sync_main.o $(SUBSCRIPTION_OBJECTS) src/series_group.cpp output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_conflict.o output/series_resolution.o $(ICAL_LIBS) $(QT_LIBS) -o $@
+output/sync_group_test_helper: output/sync_main.o $(SUBSCRIPTION_OBJECTS) $(ZIP_OBJECTS) src/series_group.cpp src/series_group.h src/calendar_lock.h output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_conflict.o output/series_resolution.o
+	$(CXX) $(CXXFLAGS) -DCALENDAR_GROUP_TEST_HOOKS $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc output/sync_main.o $(SUBSCRIPTION_OBJECTS) $(ZIP_OBJECTS) src/series_group.cpp output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_conflict.o output/series_resolution.o $(ICAL_LIBS) $(QT_LIBS) $(ARCHIVE_LIBS) -o $@
 
-output/conflict_main.o: src/sync_main.cpp src/subscriptions.h src/caldav.h src/calendar_json.h src/helper.h src/recurrence.h src/series_group.h src/synced_recurrence.h src/series_conflict.h src/calendar_lock.h src/conflict_state.h src/conflict_limits.h src/series_resolution.h | output
+output/conflict_main.o: src/sync_main.cpp src/calendar_export.h src/calendar_zip_import.h src/subscriptions.h src/caldav.h src/calendar_json.h src/helper.h src/recurrence.h src/series_group.h src/synced_recurrence.h src/series_conflict.h src/calendar_lock.h src/conflict_state.h src/conflict_limits.h src/series_resolution.h | output
 	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -Dmain=calendar_sync_helper_main -c src/sync_main.cpp -o $@
 
-output/grouped_conflict_limits: test/grouped_conflict_limits.cpp src/conflict_limits.h output/conflict_main.o $(SUBSCRIPTION_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
-	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc $(filter %.cpp %.o,$^) $(ICAL_LIBS) $(QT_LIBS) -o $@
+output/grouped_conflict_limits: test/grouped_conflict_limits.cpp src/conflict_limits.h output/conflict_main.o $(SUBSCRIPTION_OBJECTS) $(ZIP_OBJECTS) output/helper.o output/calendar_json.o output/recurrence.o output/synced_recurrence.o output/series_group.o output/series_conflict.o output/series_resolution.o
+	$(CXX) $(CXXFLAGS) $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc $(filter %.cpp %.o,$^) $(ICAL_LIBS) $(QT_LIBS) $(ARCHIVE_LIBS) -o $@
 
 .PHONY: all test node-tests subscriptions-tests lint clean
 
@@ -182,6 +198,7 @@ output/parser_tests_ndebug: test/parser_tests.cpp output/helper.o output/calenda
 	$(CXX) $(CXXFLAGS) -DNDEBUG $(ICAL_CFLAGS) $(QT_CFLAGS) -Isrc $^ $(ICAL_LIBS) $(QT_LIBS) -o $@
 
 clean:
+	rm -f output/export_replace_race
 	rm -f output/caldav_remote_test
 	rm -f output/grouped_conflict_limits
 	rm -f output/sync_group_test_helper

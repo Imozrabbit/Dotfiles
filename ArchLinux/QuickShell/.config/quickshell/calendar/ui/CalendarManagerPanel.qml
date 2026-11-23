@@ -9,6 +9,8 @@ import "../common/ColorPresets.js" as ColorPresets
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var calendarService
     signal closeRequested
@@ -42,7 +44,7 @@ Item {
     property string removalMessage: ""
     property string sourcePath: ""
     readonly property bool importPending: root.calendarService.importBusy
-    readonly property bool operationPending: root.importPending || root.calendarService.subscriptionBusy || root.calendarService.caldavBusy || root.calendarService.localRemovalBusy === true
+    readonly property bool operationPending: root.importPending || root.calendarService.subscriptionBusy || root.calendarService.caldavBusy || root.calendarService.localRemovalBusy === true || root.calendarService.exporter?.busy === true || root.calendarService.zipImporter?.busy === true
     property bool awaitingImportResult: false
     property int subscriptionToken: 0
     property int localRemovalToken: 0
@@ -629,10 +631,10 @@ Item {
         anchors.centerIn: parent
         width: Math.min(460, Math.max(0, parent.width - 48))
         height: Math.min(parent.height - 48, root.formMode ? 680 : 420)
-        color: Theme.surface
+        color: root.style.surface
         radius: 13
         border.width: 1
-        border.color: Theme.border
+        border.color: root.style.border
         clip: true
 
         MouseArea {
@@ -649,13 +651,13 @@ Item {
             anchors.margins: 13
             height: 50
             radius: 13
-            color: Theme.surfaceRaised
+            color: root.style.surfaceRaised
 
             Text {
                 anchors.centerIn: parent
                 text: root.formMode ? (root.attachmentMode ? "Attach local calendar" : root.editingId.length > 0 ? "Edit calendar" : "New calendar") : "Manage calendars"
-                color: Theme.text
-                font.family: Theme.font
+                color: root.style.text
+                font.family: root.style.font
                 font.pixelSize: 21
                 font.weight: Font.DemiBold
             }
@@ -707,7 +709,7 @@ Item {
                     text: root.errorMessage.length > 0 ? root.errorMessage : root.removalMessage
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
-                    color: root.errorMessage.length > 0 ? Theme.currentTime : Theme.textMuted
+                    color: root.errorMessage.length > 0 ? root.style.currentTime : root.style.textMuted
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
                 }
@@ -716,26 +718,35 @@ Item {
 
         Item {
             id: footer
+            readonly property bool showExport: !!root.calendarService.exporter && !root.formMode && !root.confirmingDeletion && !root.lifecycleOpen
+            readonly property bool showImport: showExport && !!root.calendarService.zipImporter
+            readonly property bool compactExport: showExport && width < 420
+            readonly property int sideMargin: compactExport ? 8 : 17
+            readonly property real compactWidth: Math.max(0, (width - 2 * sideMargin - (showImport ? 18 : 12)) / (showImport ? 4 : 3))
+            readonly property real backupWidth: Math.max(0, width - 2 * (Math.max(footerPrimary.x + footerPrimary.width, width - footerCancel.x) + 6))
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 58
+            height: showExport && footerConflicts.visible ? 98 : 58
 
             ActionButton {
                 id: footerPrimary
+                appearance: root.appearance
                 objectName: "calendarManagerPrimary"
                 anchors.left: parent.left
-                anchors.leftMargin: 17
+                anchors.leftMargin: footer.sideMargin
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 15
                 minimumWidth: 86
+                width: footer.compactExport ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
+                clip: footer.compactExport
                 enabled: !root.operationPending && !root.editingConflicted
-                label: root.lifecycleOpen ? root.calendarService.caldav.conversionNeedsRetry ? "Retry" : root.calendarService.caldav.conversionReady ? root.remoteDeletionOpen ? "Delete remote" : root.localPreservationOpen ? "Keep local" : "Convert" : "Review conflicts" : root.confirmingDeletion ? "Delete" : root.formMode ? (root.attachmentMode ? root.remoteCreateSelected ? "Create and attach" : "Attach and sync" : root.remoteCreateSelected ? "Create and add" : root.typeText === "imported" && root.editingId.length === 0 ? "Import" : root.typeText === "synced" && root.editingId.length === 0 ? "Add" : "Save") : "New calendar"
+                label: root.lifecycleOpen ? root.calendarService.caldav.conversionNeedsRetry ? "Retry" : root.calendarService.caldav.conversionReady ? root.remoteDeletionOpen ? "Delete remote" : root.localPreservationOpen ? "Keep local" : "Convert" : "Review conflicts" : root.confirmingDeletion ? "Delete" : root.formMode ? (root.attachmentMode ? root.remoteCreateSelected ? "Create and attach" : "Attach and sync" : root.remoteCreateSelected ? "Create and add" : root.typeText === "imported" && root.editingId.length === 0 ? "Import" : root.typeText === "synced" && root.editingId.length === 0 ? "Add" : "Save") : footer.compactExport ? footer.showImport && footer.compactWidth < 44 ? "+" : "New" : "New calendar"
                 primary: root.formMode || root.lifecycleOpen
                 destructive: root.confirmingDeletion || (root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady)
                 activeFocusOnTab: enabled
                 Accessible.role: Accessible.Button
-                Accessible.name: root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady ? "Delete from server, keep local" : label
+                Accessible.name: footer.compactExport ? "New calendar" : root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady ? "Delete from server, keep local" : label
                 Accessible.onPressAction: clicked()
                 Keys.onPressed: event => {
                     if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
@@ -747,6 +758,7 @@ Item {
             }
 
             ActionButton {
+                appearance: root.appearance
                 x: footerPrimary.x + footerPrimary.width + (footerCancel.x - footerPrimary.x - footerPrimary.width - width) / 2
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 15
@@ -758,20 +770,22 @@ Item {
             }
 
             ActionButton {
+                id: footerConflicts
+                appearance: root.appearance
                 objectName: "calendarManagerConflicts"
-                width: Math.max(0, Math.min(implicitWidth, footerCancel.x - footerPrimary.x - footerPrimary.width - 16))
-                x: footerPrimary.x + footerPrimary.width + (footerCancel.x - footerPrimary.x - footerPrimary.width - width) / 2
+                width: Math.max(0, Math.min(implicitWidth, footer.showExport ? footer.width - 2 * footer.sideMargin : footerCancel.x - footerPrimary.x - footerPrimary.width - 16))
+                x: footer.showExport ? (footer.width - width) / 2 : footerPrimary.x + footerPrimary.width + (footerCancel.x - footerPrimary.x - footerPrimary.width - width) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 15
+                anchors.bottomMargin: footer.showExport ? 55 : 15
                 visible: !root.formMode && root.confirmingId.length === 0 && !root.conversionSession && root.ordinaryConflictCount > 0
                 enabled: visible && !root.operationPending
                 label: (card.width < 420 ? "Conflicts (" : "Resolve conflicts (") + root.ordinaryConflictCount + ")"
                 primary: true
-                accentColor: Theme.warning
+                accentColor: root.style.warning
                 minimumWidth: 0
                 activeFocusOnTab: true
                 border.width: activeFocus ? 1 : 0
-                border.color: Theme.text
+                border.color: root.style.text
                 Accessible.role: Accessible.Button
                 Accessible.name: "Resolve calendar conflicts (" + root.ordinaryConflictCount + " unresolved)"
                 Accessible.onPressAction: clicked()
@@ -785,20 +799,72 @@ Item {
             }
 
             ActionButton {
+                id: footerExport
+                objectName: "calendarExportOpen"
+                appearance: root.appearance
+                x: footer.showImport ? (footer.width - width - footerImport.width - 6) / 2 : (footer.width - width) / 2
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 15
+                width: footer.showImport ? Math.max(0, (footer.backupWidth - 6) / 2) : Math.min(implicitWidth, footer.backupWidth)
+                minimumWidth: 0
+                clip: true
+                visible: footer.showExport
+                enabled: visible && !root.operationPending
+                label: footer.showImport ? (width < 55 ? "↑" : "Export") : footer.width < 240 ? "ZIP" : footer.compactExport ? "Export" : "Export ZIP…"
+                activeFocusOnTab: enabled
+                border.color: activeFocus ? root.style.text : root.style.border
+                Accessible.role: Accessible.Button
+                Accessible.name: "Export ZIP"
+                Accessible.onPressAction: clicked()
+                Keys.onSpacePressed: clicked()
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                onClicked: (exportDialog.item as CalendarExportDialog)?.open()
+            }
+
+            ActionButton {
+                id: footerImport
+                objectName: "calendarZipImportOpen"
+                appearance: root.appearance
+                anchors.left: footerExport.right
+                anchors.leftMargin: 6
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 15
+                width: Math.max(0, (footer.backupWidth - 6) / 2)
+                minimumWidth: 0
+                clip: true
+                visible: footer.showImport
+                enabled: visible && !root.operationPending
+                label: width < 55 ? "↓" : "Import"
+                activeFocusOnTab: enabled
+                border.color: activeFocus ? root.style.text : root.style.border
+                Accessible.role: Accessible.Button
+                Accessible.name: "Import ZIP"
+                Accessible.onPressAction: clicked()
+                Keys.onSpacePressed: clicked()
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                onClicked: (importDialog.item as CalendarZipImportDialog)?.open()
+            }
+
+            ActionButton {
                 id: footerCancel
+                appearance: root.appearance
                 anchors.right: parent.right
                 objectName: "calendarManagerCancel"
-                anchors.rightMargin: 17
+                anchors.rightMargin: footer.sideMargin
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 15
                 minimumWidth: 86
+                width: footer.compactExport ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
+                clip: footer.compactExport
                 // Cancel discards discovery results; read-only worker finishes its own cleanup.
                 enabled: !root.operationPending || root.calendarService.caldav?.pending?.action === "discover"
-                label: root.lifecycleOpen ? root.calendarService.caldav.conversionCanCancel !== false ? "Cancel" : "Close" : root.confirmingDeletion || root.formMode ? "Cancel" : "Close"
+                label: root.lifecycleOpen ? root.calendarService.caldav.conversionCanCancel !== false ? "Cancel" : "Close" : root.confirmingDeletion || root.formMode ? "Cancel" : footer.showImport && footer.compactExport && footer.compactWidth < 47 ? "×" : "Close"
                 activeFocusOnTab: enabled
-                border.color: activeFocus ? Theme.text : Theme.border
+                border.color: activeFocus ? root.style.text : root.style.border
                 Accessible.role: Accessible.Button
-                Accessible.name: label
+                Accessible.name: label === "×" ? "Close" : label
                 Accessible.onPressAction: clicked()
                 Keys.onPressed: event => {
                     if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
@@ -808,6 +874,36 @@ Item {
                 }
                 onClicked: root.lifecycleOpen ? root.closePanel() : root.confirmingDeletion ? root.cancelRemove() : root.formMode ? root.showList() : root.closePanel()
             }
+        }
+    }
+
+    Loader {
+        id: exportDialog
+        active: !!root.calendarService.exporter
+        sourceComponent: Component {
+            CalendarExportDialog {
+                // Follow the manager when PanelWindow recreates its window.
+                parent: root
+                appearance: root.appearance
+                exporter: root.calendarService.exporter
+            }
+        }
+    }
+
+    Loader {
+        id: importDialog
+        active: !!root.calendarService.zipImporter
+        sourceComponent: Component {
+            CalendarZipImportDialog {
+                parent: root
+                appearance: root.appearance
+                importer: root.calendarService.zipImporter
+                conflictService: root.calendarService.conflictService
+            }
+        }
+        onLoaded: {
+            if (root.calendarService.zipImporter.restoring || root.calendarService.zipImporter.phase === "result")
+                Qt.callLater(() => (importDialog.item as CalendarZipImportDialog)?.open());
         }
     }
 
@@ -916,10 +1012,10 @@ Item {
                 readonly property bool actionsExpanded: root.expandedActionId === calendarEntry.modelData.id && (root.expandedActionKind === "conversion" ? calendarEntry.canConvert : root.expandedActionKind === "removal" && calendarEntry.canRemove)
                 width: ListView.view.width
                 height: calendarEntry.actionsExpanded ? 92 : 52
-                color: calendarEntry.conversionTarget ? Qt.alpha(Theme.accent, 0.10) : Theme.background
-                radius: Theme.radius
+                color: calendarEntry.conversionTarget ? Qt.alpha(root.style.accent, 0.10) : root.style.background
+                radius: root.style.radius
                 border.width: calendarEntry.conversionTarget ? 2 : 1
-                border.color: calendarEntry.conversionTarget ? Theme.accent : Theme.border
+                border.color: calendarEntry.conversionTarget ? root.style.accent : root.style.border
                 HoverHandler {
                     id: actionsHover
                 }
@@ -951,7 +1047,7 @@ Item {
                             Layout.minimumWidth: 0
                             text: calendarEntry.modelData.name
                             textFormat: Text.PlainText
-                            color: Theme.text
+                            color: root.style.text
                             font.pixelSize: 13
                             font.weight: Font.Medium
                             elide: Text.ElideRight
@@ -964,7 +1060,7 @@ Item {
                             Layout.minimumWidth: 0
                             text: calendarEntry.modelData.type + (calendarEntry.modelData.missing ? " · Missing" : calendarEntry.modelData.errorMessage ? " · Error" : ["subscription", "synced"].includes(calendarEntry.modelData.type) ? " · " + root.subscriptionStatus(calendarEntry.modelData.id, true) : "")
                             textFormat: Text.PlainText
-                            color: Theme.textMuted
+                            color: root.style.textMuted
                             font.pixelSize: 10
                             elide: Text.ElideRight
                             Accessible.description: calendarSummary.details
@@ -981,23 +1077,23 @@ Item {
                                 visible: calendarActions.hoveredControl !== null || (["subscription", "synced"].includes(calendarEntry.modelData.type) && summaryHover.hovered)
                                 delay: 400
                                 text: calendarActions.hoveredControl === conversionButton ? "Conversion options" : calendarActions.hoveredControl === removalButton ? "Removal options" : calendarActions.hoveredControl ? "Resolve calendar conflicts first" : calendarSummary.details
-                                font.family: Theme.font
+                                font.family: root.style.font
                                 font.pixelSize: 11
                                 padding: 6
                                 leftPadding: 8
                                 rightPadding: 8
                                 width: Math.min(300, Math.max(0, root.width - 48), implicitWidth)
                                 background: Rectangle {
-                                    color: Theme.surfaceRaised
-                                    radius: Theme.radius
+                                    color: root.style.surfaceRaised
+                                    radius: root.style.radius
                                     border.width: 1
-                                    border.color: Theme.border
+                                    border.color: root.style.border
                                 }
                                 contentItem: Text {
                                     text: summaryTooltip.text
                                     textFormat: Text.PlainText
                                     font: summaryTooltip.font
-                                    color: Theme.text
+                                    color: root.style.text
                                     wrapMode: Text.Wrap
                                 }
                             }
@@ -1049,7 +1145,7 @@ Item {
                             }
                             activeFocusOnTab: enabled
                             border.width: activeFocus || (calendarEntry.actionsExpanded && root.expandedActionKind === "conversion") ? 1 : 0
-                            border.color: Theme.accent
+                            border.color: root.style.accent
                             Accessible.role: Accessible.Button
                             Accessible.name: "Conversion options"
                             Accessible.expanded: calendarEntry.actionsExpanded && root.expandedActionKind === "conversion"
@@ -1110,7 +1206,7 @@ Item {
                             enabled: !root.calendarService.caldav.conversionBlocked?.(calendarEntry.modelData.id) && (calendarEntry.modelData.type !== "synced" || root.calendarService.caldav.ready)
                             activeFocusOnTab: enabled
                             border.width: activeFocus || (calendarEntry.actionsExpanded && root.expandedActionKind === "removal") ? 1 : 0
-                            border.color: Theme.accent
+                            border.color: root.style.accent
                             Accessible.role: Accessible.Button
                             Accessible.name: "Removal options"
                             Accessible.expanded: calendarEntry.actionsExpanded && root.expandedActionKind === "removal"
@@ -1143,6 +1239,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     ActionButton {
+                        appearance: root.appearance
                         objectName: calendarEntry.modelData.type === "local" ? "calendarAttachRemote" : "calendarConvertLocal"
                         visible: root.expandedActionKind === "conversion" && !calendarEntry.remoteUnavailable
                         enabled: visible && conversionButton.enabled
@@ -1161,6 +1258,7 @@ Item {
                         onClicked: root.requestConversion(calendarEntry.modelData)
                     }
                     ActionButton {
+                        appearance: root.appearance
                         objectName: "calendarKeepLocal"
                         visible: root.expandedActionKind === "conversion" && calendarEntry.remoteUnavailable
                         enabled: visible && conversionButton.enabled
@@ -1179,6 +1277,7 @@ Item {
                         onClicked: root.requestLocalPreservation(calendarEntry.modelData)
                     }
                     ActionButton {
+                        appearance: root.appearance
                         objectName: calendarEntry.remoteUnavailable ? "calendarDeleteUnavailable" : "calendarDeleteLocal"
                         visible: root.expandedActionKind === "removal"
                         enabled: visible && removalButton.enabled
@@ -1198,6 +1297,7 @@ Item {
                         onClicked: root.requestRemove(calendarEntry.modelData)
                     }
                     ActionButton {
+                        appearance: root.appearance
                         objectName: "calendarDeleteRemote"
                         visible: root.expandedActionKind === "removal" && calendarEntry.managedSynced && !calendarEntry.remoteUnavailable
                         enabled: visible && root.calendarService.caldav.ready && !root.calendarService.caldav.conversionBlocked?.(calendarEntry.modelData.id)
@@ -1260,6 +1360,7 @@ Item {
             }
             InlineWheelField {
                 id: typePicker
+                appearance: root.appearance
                 label: ""
                 model: ["local", "imported", "subscription", "synced"]
                 currentIndex: root.typeText === "synced" ? 3 : root.typeText === "subscription" ? 2 : root.typeText === "imported" ? 1 : 0
@@ -1319,25 +1420,27 @@ Item {
                 contentItem: Text {
                     text: passwordSelector.text
                     textFormat: Text.PlainText
-                    color: root.passwordFileText.length > 0 ? Theme.text : Theme.textMuted
-                    font.family: Theme.font
+                    color: root.passwordFileText.length > 0 ? root.style.text : root.style.textMuted
+                    font.family: root.style.font
                     font.pixelSize: 13
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideMiddle
                 }
                 background: Rectangle {
-                    color: passwordSelector.down ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.background
-                    radius: Theme.radius
+                    color: passwordSelector.down ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.background
+                    radius: root.style.radius
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: root.style.border
                 }
             }
             ActionButton {
+                appearance: root.appearance
                 visible: root.typeText === "synced" && (root.editingId.length === 0 || root.attachmentMode)
                 label: "Connect"
                 onClicked: root.connectCalDav()
             }
             InlineWheelField {
+                appearance: root.appearance
                 objectName: "calendarCalDavRemote"
                 visible: root.typeText === "synced"
                 enabled: (root.editingId.length === 0 || root.attachmentMode) && root.remotePickerEntries.length > 0
@@ -1400,6 +1503,7 @@ Item {
                     onTextEdited: root.intervalText = text
                 }
                 InlineWheelField {
+                    appearance: root.appearance
                     label: ""
                     model: ["minutes", "hours", "days"]
                     currentIndex: root.intervalUnit === "days" ? 2 : root.intervalUnit === "hours" ? 1 : 0
@@ -1424,6 +1528,7 @@ Item {
                 text: root.subscriptionStatus(root.editingId)
             }
             ActionButton {
+                appearance: root.appearance
                 visible: !root.attachmentMode && ["subscription", "synced"].includes(root.typeText) && root.editingId.length > 0
                 label: "Refresh now"
                 enabled: root.typeText === "synced" ? root.calendarService.caldav.ready && !root.calendarService.caldav.recordForId(root.editingId)?.status?.busy : root.calendarService.subscriptions.ready && !root.calendarService.subscriptionForId(root.editingId)?.status?.busy
@@ -1458,9 +1563,9 @@ Item {
                     onClicked: colorPopup.open()
                     background: Rectangle {
                         color: colorSelector.previewColor
-                        radius: Theme.radius
+                        radius: root.style.radius
                         border.width: 1
-                        border.color: colorSelector.activeFocus ? Theme.text : Theme.border
+                        border.color: colorSelector.activeFocus ? root.style.text : root.style.border
                     }
                     HoverHandler {
                         enabled: colorSelector.enabled
@@ -1469,11 +1574,12 @@ Item {
                 }
             }
             ActionButton {
+                appearance: root.appearance
                 objectName: "calendarSaveColorPreset"
                 label: "Save as preset"
                 enabled: !root.attachmentMode && root.calendarService.colorPresets?.canAdd(root.colorText) === true
                 activeFocusOnTab: enabled
-                border.color: activeFocus ? Theme.text : Theme.border
+                border.color: activeFocus ? root.style.text : root.style.border
                 Accessible.role: Accessible.Button
                 Accessible.name: label
                 Accessible.onPressAction: clicked()
@@ -1492,6 +1598,7 @@ Item {
             }
             ColorPresetPopup {
                 id: colorPopup
+                appearance: root.appearance
                 objectName: "calendarColorPresetPopup"
                 selector: colorSelector
                 viewport: managerScroll
@@ -1511,18 +1618,18 @@ Item {
                 visible: root.typeText === "imported" && root.editingId.length === 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
-                color: sourceSelectorMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.background
-                radius: Theme.radius
+                color: sourceSelectorMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.background
+                radius: root.style.radius
                 border.width: 1
-                border.color: Theme.border
+                border.color: root.style.border
                 Text {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 30
                     text: root.sourcePath.length > 0 ? root.sourcePath : "Choose an .ics file"
                     textFormat: Text.PlainText
-                    color: root.sourcePath.length > 0 ? Theme.text : Theme.textMuted
-                    font.family: Theme.font
+                    color: root.sourcePath.length > 0 ? root.style.text : root.style.textMuted
+                    font.family: root.style.font
                     font.pixelSize: 13
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideMiddle
@@ -1532,8 +1639,8 @@ Item {
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: ""
-                    color: Theme.textMuted
-                    font.family: Theme.font
+                    color: root.style.textMuted
+                    font.family: root.style.font
                     font.pixelSize: 17
                 }
                 MouseArea {
@@ -1565,10 +1672,10 @@ Item {
                     color: Qt.rgba(0, 0, 0, 0.4)
                 }
                 background: Rectangle {
-                    radius: Theme.radius
-                    color: Theme.background
+                    radius: root.style.radius
+                    color: root.style.background
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: root.style.border
                 }
                 function positionPicker() {
                     const position = selector.mapToItem(parent, 0, selector.height - height);
@@ -1586,8 +1693,8 @@ Item {
                             Layout.leftMargin: 5
                             text: root.pickerPath
                             textFormat: Text.PlainText
-                            color: Theme.textMuted
-                            font.family: Theme.fontMono
+                            color: root.style.textMuted
+                            font.family: root.style.fontMono
                             font.pixelSize: 10
                             elide: Text.ElideMiddle
                         }
@@ -1601,14 +1708,14 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 28
-                        color: sourceParentMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.surfaceRaised
-                        radius: Theme.radius
+                        color: sourceParentMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.surfaceRaised
+                        radius: root.style.radius
                         Text {
                             anchors.fill: parent
                             anchors.leftMargin: 9
                             text: "  .."
-                            color: Theme.text
-                            font.family: Theme.fontMono
+                            color: root.style.text
+                            font.family: root.style.fontMono
                             font.pixelSize: 12
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1636,15 +1743,15 @@ Item {
                             required property url fileUrl
                             width: sourceEntries.width
                             height: 28
-                            radius: Theme.radius
-                            color: entryMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : entryHover.hovered ? Theme.surfaceRaised : "transparent"
+                            radius: root.style.radius
+                            color: entryMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : entryHover.hovered ? root.style.surfaceRaised : "transparent"
                             Text {
                                 anchors.fill: parent
                                 anchors.leftMargin: 9
                                 text: (entry.fileIsDir ? "  " : "  ") + entry.fileName
                                 textFormat: Text.PlainText
-                                color: Theme.text
-                                font.family: Theme.fontMono
+                                color: root.style.text
+                                font.family: root.style.fontMono
                                 font.pixelSize: 12
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideMiddle
@@ -1692,7 +1799,7 @@ Item {
 
     component FieldLabel: Text {
         Layout.leftMargin: root.formTextInset
-        color: Theme.textMuted
+        color: root.style.textMuted
         font.pixelSize: 9
         font.letterSpacing: 1.2
         font.weight: Font.DemiBold
@@ -1704,7 +1811,7 @@ Item {
         Layout.leftMargin: root.formTextInset
         Layout.rightMargin: root.formTextInset
         textFormat: Text.PlainText
-        color: Theme.textMuted
+        color: root.style.textMuted
         font.pixelSize: 10
         wrapMode: Text.Wrap
     }
@@ -1712,19 +1819,19 @@ Item {
     component FormField: Controls.TextField {
         Layout.fillWidth: true
         Layout.preferredHeight: 34
-        color: Theme.text
-        placeholderTextColor: Theme.textMuted
-        selectionColor: Theme.accent
-        selectedTextColor: Theme.background
+        color: root.style.text
+        placeholderTextColor: root.style.textMuted
+        selectionColor: root.style.accent
+        selectedTextColor: root.style.background
         font.pixelSize: 13
-        font.family: Theme.font
+        font.family: root.style.font
         leftPadding: 10
         rightPadding: 10
         background: Rectangle {
-            radius: Theme.radius
-            color: Theme.background
+            radius: root.style.radius
+            color: root.style.background
             border.width: 1
-            border.color: Theme.border
+            border.color: root.style.border
         }
     }
 
@@ -1733,18 +1840,18 @@ Item {
         opacity: enabled ? 1 : 0.4
         required property string label
         property bool destructive: false
-        readonly property color iconColor: glyphButton.destructive ? Theme.currentTime : glyphHover.hovered ? Theme.text : Theme.textMuted
+        readonly property color iconColor: glyphButton.destructive ? root.style.currentTime : glyphHover.hovered ? root.style.text : root.style.textMuted
         signal clicked
         Layout.preferredWidth: 28
         Layout.preferredHeight: 28
-        radius: Theme.radius
-        color: glyphMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : glyphHover.hovered ? Theme.surfaceRaised : "transparent"
+        radius: root.style.radius
+        color: glyphMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : glyphHover.hovered ? root.style.surfaceRaised : "transparent"
 
         Text {
             anchors.fill: parent
             text: glyphButton.label
             color: glyphButton.iconColor
-            font.family: Theme.fontMono
+            font.family: root.style.fontMono
             font.pixelSize: 15
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

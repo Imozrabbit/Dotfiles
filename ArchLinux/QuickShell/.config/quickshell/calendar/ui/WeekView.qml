@@ -8,6 +8,8 @@ import "../services" as Services
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var calendarService
     required property date weekStart
@@ -16,7 +18,9 @@ Item {
     signal eventActivated(var eventData)
     signal createRequested(var defaults)
 
-    property int zoomPercent: 70
+    property int zoomPercent: root.style.views.weekZoomPercent
+    readonly property string initialScrollTime: root.style.views.weekInitialScrollTime
+    onInitialScrollTimeChanged: Qt.callLater(root.resetPosition)
     property string selectedEventUid: ""
     readonly property real hourHeight: Zoom.hourHeight(zoomPercent)
     readonly property int gutterWidth: 58
@@ -40,7 +44,7 @@ Item {
         text: occurrenceRange.errorMessage
         visible: text.length > 0
         textFormat: Text.PlainText
-        color: Theme.currentTime
+        color: root.style.currentTime
     }
 
     function clearSelection() {
@@ -71,11 +75,13 @@ Item {
     }
 
     function resetZoom() {
-        root.setZoom(70);
+        root.setZoom(root.style.views.weekZoomPercent);
     }
 
     function resetPosition() {
-        gridFlickable.contentY = 7.5 * root.hourHeight;
+        const time = root.initialScrollTime.split(":");
+        const hours = Number(time[0]) + Number(time[1]) / 60;
+        gridFlickable.contentY = Math.min(hours * root.hourHeight, Math.max(0, gridFlickable.contentHeight - gridFlickable.height));
     }
 
     function buildDays() {
@@ -163,7 +169,7 @@ Item {
                         width: 38
                         height: 38
                         radius: 19
-                        color: parent.today ? Theme.accent : "transparent"
+                        color: parent.today ? root.style.accent : "transparent"
                     }
 
                     ColumnLayout {
@@ -173,7 +179,7 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: Qt.formatDate(days.modelData.date, "ddd").toUpperCase()
-                            color: days.holiday ? "#b5aa96" : days.today ? Theme.background : Theme.textMuted
+                            color: days.holiday ? root.style.holiday : days.today ? root.style.background : root.style.textMuted
                             font.pixelSize: 9
                             font.letterSpacing: 1
                         }
@@ -181,7 +187,7 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: Qt.formatDate(days.modelData.date, "dd")
-                            color: days.holiday ? "#b5aa96" : days.today ? Theme.background : Theme.text
+                            color: days.holiday ? root.style.holiday : days.today ? root.style.background : root.style.text
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
                         }
@@ -194,9 +200,9 @@ Item {
             Layout.fillWidth: true
             Layout.rightMargin: 3
             Layout.preferredHeight: 15 + root.allDayRows * 30
-            color: Theme.surface
+            color: root.style.surface
             border.width: 1
-            border.color: Theme.border
+            border.color: root.style.border
             radius: 5
 
             MouseArea {
@@ -225,7 +231,7 @@ Item {
                 anchors.leftMargin: 2
                 horizontalAlignment: Text.AlignRight
                 text: "ALL DAY"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 8
                 font.letterSpacing: 0.9
             }
@@ -249,7 +255,7 @@ Item {
                         width: allDayColumn.width - 12
                         height: 20
                         visible: allDayColumn.modelData.holidays.length > 0
-                        color: "#1f8ba7d6"
+                        color: Qt.alpha(root.style.accent, 31 / 255)
                         radius: 4
 
                         Text {
@@ -258,7 +264,7 @@ Item {
                             anchors.rightMargin: 4
                             text: CalendarMath.holidayLabel(allDayColumn.modelData.holidays)
                             textFormat: Text.PlainText
-                            color: "#b5aa96"
+                            color: root.style.holiday
                             font.pixelSize: 11
                             font.weight: Font.Medium
                             elide: Text.ElideRight
@@ -271,6 +277,7 @@ Item {
                         model: allDayColumn.modelData.allDay
 
                         delegate: EventCard {
+                            appearance: root.appearance
                             required property int index
                             required property var modelData
 
@@ -301,7 +308,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
 
-            Component.onCompleted: contentY = 7.5 * root.hourHeight
+            Component.onCompleted: root.resetPosition()
 
             MouseArea {
                 anchors.fill: parent
@@ -356,7 +363,7 @@ Item {
                         y: index * root.hourHeight
                         width: parent.width - root.gutterWidth
                         height: 1
-                        color: Theme.grid
+                        color: root.style.grid
                     }
                 }
 
@@ -371,7 +378,7 @@ Item {
                         width: root.gutterWidth - 8
                         text: String(index).padStart(2, "0") + ":00"
                         horizontalAlignment: Text.AlignRight
-                        color: Theme.textMuted
+                        color: root.style.textMuted
                         font.pixelSize: 9
                     }
                 }
@@ -393,13 +400,14 @@ Item {
                             anchors.left: parent.left
                             width: 1
                             height: parent.height
-                            color: Theme.grid
+                            color: root.style.grid
                         }
 
                         Repeater {
                             model: dayColumn.modelData.timed
 
                             delegate: EventCard {
+                                appearance: root.appearance
                                 required property var modelData
 
                                 readonly property real laneWidth: (dayColumn.width - 9 - (modelData.columns - 1) * 3) / modelData.columns
@@ -428,7 +436,7 @@ Item {
                     y: (root.now.getHours() + root.now.getMinutes() / 60) * root.hourHeight
                     width: root.dayWidth
                     height: 1
-                    color: Theme.currentTime
+                    color: root.style.currentTime
 
                     Rectangle {
                         anchors.left: parent.left
@@ -436,7 +444,7 @@ Item {
                         width: 7
                         height: 7
                         radius: 4
-                        color: Theme.currentTime
+                        color: root.style.currentTime
                     }
                 }
             }

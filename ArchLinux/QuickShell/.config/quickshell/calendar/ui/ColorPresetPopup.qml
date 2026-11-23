@@ -6,6 +6,8 @@ import "../common/ColorPresets.js" as ColorPresets
 
 Controls.Control {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property Item selector
     required property Controls.ScrollView viewport
@@ -29,18 +31,35 @@ Controls.Control {
     implicitHeight: 16 + Math.max(1, Math.min(4, Math.ceil(root.colors.length / root.columns))) * 40
     padding: 8
     z: 1000
+    onHeightChanged: Qt.callLater(root.reveal)
 
-    function open() {
-        if (!root.enabled)
+    Connections {
+        target: root.viewport
+        function onHeightChanged() {
+            Qt.callLater(root.reveal);
+        }
+        function onWidthChanged() {
+            Qt.callLater(root.reveal);
+        }
+    }
+
+    function reveal() {
+        if (!root.opened)
             return;
-        root.removalColor = "";
-        root.opened = true;
         const flickable = root.viewport.contentItem as Flickable;
         if (flickable) {
             const top = root.mapToItem(root.viewport, 0, 0).y;
             const offset = top < 8 ? top - 8 : Math.max(0, top + root.height - root.viewport.height + 8);
             flickable.contentY = Math.max(0, Math.min(flickable.contentHeight - flickable.height, flickable.contentY + offset));
         }
+    }
+
+    function open() {
+        if (!root.enabled)
+            return;
+        root.removalColor = "";
+        root.opened = true;
+        root.reveal();
         grid.currentIndex = Math.max(0, root.colors.indexOf(ColorPresets.normalizeColor(root.selectedColor)));
         grid.positionViewAtIndex(grid.currentIndex, GridView.Contain);
         grid.forceActiveFocus();
@@ -96,10 +115,10 @@ Controls.Control {
         }
     }
     background: Rectangle {
-        color: Theme.background
-        radius: Theme.radius
+        color: root.style.background
+        radius: root.style.radius
         border.width: 1
-        border.color: Theme.border
+        border.color: root.style.border
     }
     contentItem: GridView {
         id: grid
@@ -148,10 +167,10 @@ Controls.Control {
                 Keys.onReturnPressed: root.select(entry.index)
                 Keys.onEnterPressed: root.select(entry.index)
                 background: Rectangle {
-                    radius: Theme.radius
+                    radius: root.style.radius
                     color: colorButton.down || (swatchMouse.pressed && swatchMouse.pressedButtons === Qt.LeftButton) ? Qt.darker(entry.modelData, 1.2) : entry.modelData
                     border.width: colorButton.selected || colorButton.activeFocus ? 2 : 1
-                    border.color: colorButton.activeFocus || colorButton.hovered ? Theme.text : colorButton.selected ? Theme.accent : Theme.border
+                    border.color: colorButton.activeFocus || colorButton.hovered ? root.style.text : colorButton.selected ? root.style.accent : root.style.border
                 }
                 HoverHandler {
                     enabled: colorButton.enabled
@@ -179,8 +198,8 @@ Controls.Control {
             anchors.centerIn: parent
             visible: root.colors.length === 0
             text: "No presets yet"
-            color: Theme.textMuted
-            font.family: Theme.font
+            color: root.style.textMuted
+            font.family: root.style.font
             font.pixelSize: 13
         }
         Controls.ScrollBar.vertical: Controls.ScrollBar {
@@ -188,17 +207,18 @@ Controls.Control {
             policy: Controls.ScrollBar.AsNeeded
             visible: grid.contentHeight > grid.height
             contentItem: Rectangle {
-                color: Theme.textMuted
+                color: root.style.textMuted
                 radius: 2
             }
             background: Rectangle {
-                color: Theme.border
+                color: root.style.border
                 radius: 2
             }
         }
     }
     ActionButton {
         id: removeAction
+        appearance: root.appearance
         objectName: "calendarRemoveColorPreset"
         visible: root.opened && root.removalColor.length > 0
         width: implicitWidth

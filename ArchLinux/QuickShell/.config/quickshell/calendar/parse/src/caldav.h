@@ -17,12 +17,14 @@ struct Config {
 Paths paths();
 QString quoted(QString value);
 bool validateConnection(Record &record, QString &error);
+bool validateEndpoint(Record &record, QString &error);
 bool discover(Record record, QJsonArray &calendars, QString &error);
 bool loadConfig(const Paths &p, Config &config, QString &error);
 QByteArray renderConfig(const Paths &p, const Config &config, const QList<Record> &records);
 QByteArray renderReadOnlyConfig(const Paths &p, const Record &record);
 QJsonObject recordJson(const Record &record);
 QString remoteIdentity(const Record &record);
+bool hasManualCalDav(const Config &config);
 Record recordFromJson(const QJsonObject &object);
 bool validIdentity(const Record &record);
 QMap<QString, QByteArray> unitDefinitions(const Paths &p, const Config &config);

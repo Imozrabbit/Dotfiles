@@ -163,16 +163,15 @@ bool validChanges(const std::vector<SeriesFileChange> &changes, QString &error) 
     }
     for (const auto &change : changes) {
         const auto filename = changePath({}, change).filename().string();
-        if (!filenames.insert(filename).second || (!change.filename.empty()
-            && (change.filename.size() > 255 || change.filename != filename || change.filename.find('\\') != std::string::npos
-                || QRegularExpression("[\\x00-\\x1f\\x7f]").match(QString::fromStdString(change.filename)).hasMatch()
-                || fs::path(filename).extension() != ".ics" || !change.before))) {
-            error = "transaction member path is invalid"; return false;
+        if (!filenames.insert(filename).second || (!change.filename.empty() && (change.filename.size() > 255 || change.filename != filename || change.filename.find('\\') != std::string::npos || QRegularExpression("[\\x00-\\x1f\\x7f]").match(QString::fromStdString(change.filename)).hasMatch() || fs::path(filename).extension() != ".ics" || !change.before))) {
+            error = "transaction member path is invalid";
+            return false;
         }
         if (!change.filename.empty()) {
             const auto parsed = parseCalendar(*change.before);
             if (!parsed.error.empty() || parsed.events.size() != 1 || parsed.events.front().uid != change.uid) {
-                error = "transaction source path does not match member UID"; return false;
+                error = "transaction source path does not match member UID";
+                return false;
             }
         }
         if (change.uid.empty() || change.uid.size() > 1024 || change.uid.find('\0') != std::string::npos || !uids.insert(change.uid).second || (!change.before && !change.after)) {
@@ -221,7 +220,7 @@ bool loadJournal(const fs::path &root, QJsonObject &journal, std::vector<SeriesF
     const auto document = QJsonDocument::fromJson(QByteArray::fromStdString(*text), &parseError);
     journal             = document.object();
     const auto phase    = journal.value("phase").toString();
-    const bool named = journal.value("version") == 2;
+    const bool named    = journal.value("version") == 2;
     if (parseError.error != QJsonParseError::NoError || !document.isObject() || journal.size() != 3 || (!named && journal.value("version") != 1) || (phase != "prepared" && phase != "committed") || !journal.value("changes").isArray()) {
         error = "transaction journal schema is invalid";
         return false;
@@ -230,7 +229,8 @@ bool loadJournal(const fs::path &root, QJsonObject &journal, std::vector<SeriesF
         const auto item = value.toObject();
         SeriesFileChange change;
         change.uid = item.value("uid").toString().toStdString();
-        if (named) change.filename = item.value("filename").toString().toStdString();
+        if (named)
+            change.filename = item.value("filename").toString().toStdString();
         if (!value.isObject() || item.size() != (named ? 4 : 3) || (named && !item.value("filename").isString()) || !decoded(item.value("before"), change.before) || !decoded(item.value("after"), change.after)) {
             error = "transaction journal member is invalid";
             return false;
@@ -299,7 +299,8 @@ bool prepareSeriesFiles(const std::string &directory, const std::vector<SeriesFi
             return false;
         }
         QJsonObject entry{{"uid", QString::fromStdString(change.uid)}, {"before", encoded(change.before)}, {"after", encoded(change.after)}};
-        if (named) entry["filename"] = QString::fromStdString(change.filename);
+        if (named)
+            entry["filename"] = QString::fromStdString(change.filename);
         entries.append(entry);
     }
     QJsonObject journal{{"version", named ? 2 : 1}, {"phase", "prepared"}, {"changes", entries}};
@@ -723,11 +724,14 @@ bool inspectSeriesGroup(const std::string &directory, const QString &uid,
         QString header = QString::fromUtf8(raw->data(), qsizetype(raw->size()));
         header.replace(QRegularExpression("\\r?\\n[ \\t]"), "");
         const QRegularExpression property("^X-QUICKSHELL-GROUP-ID(?:;[^:\\r\\n]*)?:([^\\r\\n]*)\\r?$",
-                                           QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
+                                          QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
         auto properties = property.globalMatch(header);
-        bool candidate = false;
-        while (properties.hasNext()) if (properties.next().captured(1) == uid) candidate = true;
-        if (!candidate) continue;
+        bool candidate  = false;
+        while (properties.hasNext())
+            if (properties.next().captured(1) == uid)
+                candidate = true;
+        if (!candidate)
+            continue;
         const auto parsed = parseCalendar(*raw);
         for (const auto &event : parsed.events) {
             bool tagged;
@@ -839,7 +843,8 @@ bool mutateSeriesGroup(const std::string &directory, const std::string &output,
         return false;
     std::string cacheError;
     if (!validateSyncedCache(output, sourceId.toStdString(), cacheError, operation == "create")) {
-        error = QString::fromStdString(cacheError); return false;
+        error = QString::fromStdString(cacheError);
+        return false;
     }
     if (!recoverSeriesGroups(directory, error))
         return false;
@@ -853,7 +858,8 @@ bool mutateSeriesGroup(const std::string &directory, const std::string &output,
         std::optional<std::string> raw;
         std::string detail;
         if (!syncedSourcePath(directory, uid.toStdString(), ordinaryPath, detail)) {
-            error = QString::fromStdString(detail); return false;
+            error = QString::fromStdString(detail);
+            return false;
         }
         if (!ordinaryPath.empty() && !readFile(ordinaryPath, raw, error))
             return false;
@@ -989,7 +995,10 @@ bool mutateSeriesGroup(const std::string &directory, const std::string &output,
         affected.push_back(change.uid);
         if (change.after) {
             auto parsed = parseCalendar(*change.after);
-            if (!parsed.error.empty()) { error = "group saved but cache parse failed"; return false; }
+            if (!parsed.error.empty()) {
+                error = "group saved but cache parse failed";
+                return false;
+            }
             replacements.insert(replacements.end(), parsed.events.begin(), parsed.events.end());
         }
     }
@@ -1018,7 +1027,7 @@ bool recoverSeriesCache(const std::string &directory, const std::string &output,
     sourcesSafe = true;
     std::string detail;
     if (!(uid.isEmpty() ? rebuildSyncedCache(directory, output, sourceId.toStdString(), detail)
-                       : refreshSyncedCacheEntry(directory, output, sourceId.toStdString(), uid.toStdString(), detail))) {
+                        : refreshSyncedCacheEntry(directory, output, sourceId.toStdString(), uid.toStdString(), detail))) {
         error = "group sources recovered but cache rebuild failed: " + QString::fromStdString(detail);
         return false;
     }

@@ -5,6 +5,8 @@ import "../common/Theme.js" as Theme
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property string label
     required property var model
@@ -45,7 +47,7 @@ Item {
         width: parent.width - x
         height: root.labelHeight
         text: root.label
-        color: Theme.textMuted
+        color: root.style.textMuted
         font.pixelSize: 8
         font.letterSpacing: 0.8
         font.weight: Font.DemiBold
@@ -59,10 +61,10 @@ Item {
         y: root.labelHeight
         width: parent.width
         height: root.collapsedHeight
-        radius: Theme.radius
-        color: fieldMouse.pressed || chevronMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.background
+        radius: root.style.radius
+        color: fieldMouse.pressed || chevronMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.background
         border.width: 1
-        border.color: root.invalid ? Theme.currentTime : Theme.border
+        border.color: root.invalid ? root.style.currentTime : root.style.border
 
         Text {
             visible: !root.editable
@@ -72,8 +74,8 @@ Item {
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             text: root.displayText
-            color: Theme.text
-            font.family: Theme.fontMono
+            color: root.style.text
+            font.family: root.style.fontMono
             font.pixelSize: 12
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
@@ -85,11 +87,11 @@ Item {
             rightPadding: 30
             leftPadding: 7
             text: root.text
-            color: Theme.text
-            placeholderTextColor: Theme.textMuted
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.background
-            font.family: Theme.fontMono
+            color: root.style.text
+            placeholderTextColor: root.style.textMuted
+            selectionColor: root.style.accent
+            selectedTextColor: root.style.background
+            font.family: root.style.fontMono
             font.pixelSize: 12
             horizontalAlignment: TextInput.AlignHCenter
             background: Item {}
@@ -110,8 +112,8 @@ Item {
             anchors.rightMargin: 9
             anchors.verticalCenter: parent.verticalCenter
             text: root.chevronText
-            color: Theme.textMuted
-            font.family: Theme.font
+            color: root.style.textMuted
+            font.family: root.style.font
             font.pixelSize: root.chevronPixelSize
             font.weight: Font.DemiBold
         }
@@ -152,10 +154,10 @@ Item {
         clip: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         background: Rectangle {
-            radius: Theme.radius
-            color: Theme.background
+            radius: root.style.radius
+            color: root.style.background
             border.width: 1
-            border.color: root.invalid ? Theme.currentTime : Theme.border
+            border.color: root.invalid ? root.style.currentTime : root.style.border
         }
         contentItem: Item {
             clip: true
@@ -221,8 +223,8 @@ Item {
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     height: 27
-                    radius: Math.max(0, Theme.radius - 2)
-                    color: Theme.surfaceRaised
+                    radius: Math.max(0, root.style.radius - 2)
+                    color: root.style.surfaceRaised
                 }
             }
             delegate: Text {
@@ -231,9 +233,9 @@ Item {
                 required property var modelData
 
                 text: root.padNumbers && typeof modelData === "number" ? String(modelData).padStart(2, "0") : String(modelData)
-                color: wheelEntryTap.pressed ? Qt.darker(Theme.text, 1.2) : Math.abs(Controls.Tumbler.displacement) < 0.5 ? Theme.text : Theme.textMuted
+                color: wheelEntryTap.pressed ? Qt.darker(root.style.text, 1.2) : Math.abs(Controls.Tumbler.displacement) < 0.5 ? root.style.text : root.style.textMuted
                 opacity: Math.max(0.35, 1 - Math.abs(Controls.Tumbler.displacement) * 0.24)
-                font.family: typeof modelData === "number" ? Theme.fontMono : Theme.font
+                font.family: typeof modelData === "number" ? root.style.fontMono : root.style.font
                 font.pixelSize: 12
                 font.weight: Math.abs(Controls.Tumbler.displacement) < 0.5 ? Font.DemiBold : Font.Normal
                 horizontalAlignment: Text.AlignHCenter

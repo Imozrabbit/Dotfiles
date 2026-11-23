@@ -5,9 +5,12 @@ import "../common/Theme.js" as Theme
 
 Item {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var conflictService
     property var conversionService: null
+    property bool zipReview: false
     signal closeRequested
 
     readonly property bool conversionMode: root.conversionService !== null
@@ -17,7 +20,7 @@ Item {
     readonly property var local: root.conflict ? root.conflict.local : null
     readonly property var remote: root.conflict ? root.conflict.remote : null
     readonly property bool groupProtected: root.conflict !== null && root.conflict.kind === "group" && root.conflict.ready !== true
-    readonly property bool selectionEnabled: root.conflict !== null && !root.groupProtected && (root.conversionMode ? !root.conversionService.busy && !root.conversionService.conversionSession?.remoteAttempted && (!["remote-delete", "local-preserve", "local-to-synced"].includes(root.conversionService.conversionKind) || root.conversionService.conversionSession?.phase === "review") : !root.conflictService.busy && root.conflictService.stateValid)
+    readonly property bool selectionEnabled: root.conflict !== null && !root.groupProtected && (root.zipReview ? root.conversionService.phase === "review" : root.conversionMode ? !root.conversionService.busy && !root.conversionService.conversionSession?.remoteAttempted && (!["remote-delete", "local-preserve", "local-to-synced"].includes(root.conversionService.conversionKind) || root.conversionService.conversionSession?.phase === "review") : !root.conflictService.busy && root.conflictService.stateValid)
     property string selectedSide: ""
     property string selectedUid: ""
     property string selectedCalendarId: ""
@@ -76,7 +79,7 @@ Item {
     }
 
     function selectSide(side) {
-        if (!root.selectionEnabled || !(root.allowLocalOnly ? ["local", "remote", "local-only"] : ["local", "remote"]).includes(side))
+        if (!root.selectionEnabled || !(root.allowLocalOnly ? ["local", "remote", "local-only"] : ["local", "remote"]).includes(side) || (root.zipReview && side === "local" && root.conflict.backupAllowed === false))
             return;
         root.selectedUid = root.conflict.uid;
         root.selectedCalendarId = root.conflict.calendarId || "";
@@ -188,10 +191,10 @@ Item {
         anchors.centerIn: parent
         width: Math.min(720, Math.max(0, parent.width - 48))
         height: Math.min(650, Math.max(0, parent.height - 48))
-        color: Theme.surface
+        color: root.style.surface
         radius: 13
         border.width: 1
-        border.color: Theme.border
+        border.color: root.style.border
         clip: true
 
         MouseArea {
@@ -206,14 +209,14 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 65
-            color: Qt.rgba(Theme.currentTime.r, Theme.currentTime.g, Theme.currentTime.b, 0.18)
+            color: Qt.alpha(root.style.currentTime, 0.18)
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.conversionMode ? root.allowLocalOnly || root.conversionService.conversionKind === "local-to-synced" ? "Conversion conflict" : "Preservation review" : "Conflict"
-                color: Theme.text
-                font.family: Theme.font
+                text: root.zipReview ? "ZIP import conflict" : root.conversionMode ? root.allowLocalOnly || root.conversionService.conversionKind === "local-to-synced" ? "Conversion conflict" : "Preservation review" : "Conflict"
+                color: root.style.text
+                font.family: root.style.font
                 font.pixelSize: 21
                 font.weight: Font.DemiBold
             }
@@ -224,8 +227,8 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 7
                 text: root.conflict ? root.conversionMode ? (root.conversionService.conversionIndex + 1) + " of " + root.conversionService.conversionSession.conflicts.length : ((root.conflictService.conflicts.indexOf(root.conflict) + 1) + " of " + root.conflictService.conflicts.length) : "No conflicts"
-                color: Theme.textMuted
-                font.family: Theme.font
+                color: root.style.textMuted
+                font.family: root.style.font
                 font.pixelSize: 12
             }
 
@@ -236,7 +239,7 @@ Item {
                 anchors.bottomMargin: 7
                 text: root.conflict ? (root.conflict.calendarId ? root.conflict.calendarId + " · " : "") + root.conflict.uid : ""
                 textFormat: Text.PlainText
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 elide: Text.ElideMiddle
                 width: 150
@@ -266,7 +269,7 @@ Item {
                     text: root.groupProtected ? "Group protected. " + (root.conflict.problem || "Whole-series conflict resolution required.") : root.conflict && root.conflict.kind === "group" ? "Choose complete series version. All member resources are resolved together; unknown ICS properties stay unchanged." : "Choose complete event version. Unknown ICS properties stay unchanged."
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
-                    color: Theme.textMuted
+                    color: root.style.textMuted
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
@@ -278,14 +281,16 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: root.allowLocalOnly ? "Choices stay offline until final confirmation. Local choice updates server unless keep-local option is selected." : root.conversionService?.conversionKind === "local-to-synced" ? "Choices stay offline until every differing event or series has a version. After the last choice, refresh, attachment and synchronization run automatically; Local replaces the matching remote version. Unique events from both sides stay." : root.conversionService?.conversionKind === "local-preserve" ? "Server cards show previously captured versions, not live server data. Choose what to keep locally. No server requests, uploads or DELETE." : "Choose the version to keep locally. Confirm stays offline and never uploads. Only the separate final server-deletion confirmation sends DELETE."
+                        text: root.zipReview ? (root.conversionService.conversionSession?.name || "") + "\n" + (root.conflict?.backupAllowed === false ? "Backup lacks part of this server series. Choose Server or skip this calendar." : "Backup can replace the matching server version. Events found on only one side stay. Sync continues after the last choice.") : root.allowLocalOnly ? "Choices stay offline until final confirmation. Local choice updates server unless keep-local option is selected." : root.conversionService?.conversionKind === "local-to-synced" ? "Choices stay offline until every differing event or series has a version. After the last choice, refresh, attachment and synchronization run automatically; Local replaces the matching remote version. Unique events from both sides stay." : root.conversionService?.conversionKind === "local-preserve" ? "Server cards show previously captured versions, not live server data. Choose what to keep locally. No server requests, uploads or DELETE." : "Choose the version to keep locally. Confirm stays offline and never uploads. Only the separate final server-deletion confirmation sends DELETE."
                         wrapMode: Text.Wrap
-                        color: Theme.textMuted
+                        textFormat: Text.PlainText
+                        color: root.style.textMuted
                         font.pixelSize: 12
                         horizontalAlignment: Text.AlignHCenter
                     }
                     ActionButton {
                         id: keepLocalChoice
+                        appearance: root.appearance
                         objectName: "conversionKeepLocal"
                         visible: root.allowLocalOnly
                         Layout.fillWidth: true
@@ -294,7 +299,7 @@ Item {
                         primary: root.selectedSide === "local-only"
                         activeFocusOnTab: enabled
                         border.width: activeFocus ? 2 : primary ? 0 : 1
-                        border.color: activeFocus ? Theme.text : Theme.border
+                        border.color: activeFocus ? root.style.text : root.style.border
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: keepLocalChoice.label
                         Accessible.checked: keepLocalChoice.primary
@@ -317,7 +322,7 @@ Item {
                     Repeater {
                         model: [
                             {
-                                label: "THIS DEVICE",
+                                label: root.zipReview ? "BACKUP" : "THIS DEVICE",
                                 side: "local",
                                 data: root.local
                             },
@@ -331,7 +336,7 @@ Item {
                         delegate: Rectangle {
                             id: versionCard
                             objectName: "conflictVersion_" + versionCard.modelData.side
-                            enabled: visible && root.selectionEnabled
+                            enabled: visible && root.selectionEnabled && !(root.zipReview && modelData.side === "local" && root.conflict?.backupAllowed === false)
                             required property var modelData
                             readonly property bool selected: (root.selectedSide === "local-only" ? "local" : root.selectedSide) === modelData.side
                             activeFocusOnTab: enabled
@@ -349,10 +354,10 @@ Item {
                             Layout.preferredWidth: 1
                             Layout.minimumWidth: 0
                             Layout.preferredHeight: cardContent.implicitHeight + 35
-                            color: cardTap.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : selected ? Qt.alpha(Theme.accent, 0.14) : cardHover.hovered ? Theme.surfaceRaised : Theme.background
-                            radius: Theme.radius
+                            color: cardTap.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : selected ? Qt.alpha(root.style.accent, 0.14) : cardHover.hovered ? root.style.surfaceRaised : root.style.background
+                            radius: root.style.radius
                             border.width: selected || activeFocus ? 2 : 1
-                            border.color: selected ? Theme.accent : activeFocus ? Theme.text : cardHover.hovered ? Theme.textMuted : Theme.border
+                            border.color: selected ? root.style.accent : activeFocus ? root.style.text : cardHover.hovered ? root.style.textMuted : root.style.border
 
                             HoverHandler {
                                 id: cardHover
@@ -377,7 +382,7 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: versionCard.modelData.label
-                                    color: versionCard.selected ? Theme.accent : Theme.textMuted
+                                    color: versionCard.selected ? root.style.accent : root.style.textMuted
                                     font.pixelSize: 10
                                     font.letterSpacing: 1.2
                                     font.weight: Font.DemiBold
@@ -386,7 +391,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: root.value(versionCard.modelData.data, "title")
                                     textFormat: Text.PlainText
-                                    color: Theme.text
+                                    color: root.style.text
                                     font.pixelSize: 16
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
@@ -411,7 +416,7 @@ Item {
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: parent.modelData.label
-                                                color: Theme.textMuted
+                                                color: root.style.textMuted
                                                 font.pixelSize: 9
                                                 font.letterSpacing: 1.2
                                                 font.weight: Font.DemiBold
@@ -421,7 +426,7 @@ Item {
                                                 Layout.topMargin: 8
                                                 text: root.value(versionCard.modelData.data, parent.modelData.key)
                                                 textFormat: Text.PlainText
-                                                color: root.differs(parent.modelData.key) ? Theme.currentTime : Theme.text
+                                                color: root.differs(parent.modelData.key) ? root.style.currentTime : root.style.text
                                                 font.pixelSize: 12
                                                 wrapMode: Text.Wrap
                                             }
@@ -429,7 +434,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 1
                                                 Layout.topMargin: 5
-                                                color: Theme.border
+                                                color: root.style.border
                                             }
                                         }
                                     }
@@ -445,7 +450,7 @@ Item {
                     text: root.conversionMode ? root.conversionService.conversionError : root.conflictService.errorMessage
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
-                    color: Theme.currentTime
+                    color: root.style.currentTime
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
                 }
@@ -479,16 +484,16 @@ Item {
                 }
                 Layout.preferredWidth: confirmText.implicitWidth + 28
                 Layout.preferredHeight: 34
-                radius: Theme.radius
+                radius: root.style.radius
                 border.width: activeFocus ? 1 : 0
-                border.color: Theme.text
-                color: confirmMouse.pressed ? Qt.darker(Theme.accent, 1.2) : confirmHover.hovered ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+                border.color: root.style.text
+                color: confirmMouse.pressed ? Qt.darker(root.style.accent, 1.2) : confirmHover.hovered ? Qt.lighter(root.style.accent, 1.12) : root.style.accent
                 opacity: enabled ? 1 : 0.5
                 Text {
                     id: confirmText
                     anchors.centerIn: parent
                     text: "Confirm"
-                    color: Theme.background
+                    color: root.style.background
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                 }
@@ -508,8 +513,9 @@ Item {
             }
 
             ActionButton {
+                appearance: root.appearance
                 visible: root.conversionMode
-                enabled: !root.conversionService?.busy && root.conversionService?.conversionIndex > 0
+                enabled: (root.zipReview || !root.conversionService?.busy) && root.conversionService?.conversionIndex > 0
                 label: card.width < 500 ? "‹" : "Previous"
                 minimumWidth: card.width < 500 ? 34 : 80
                 Accessible.role: Accessible.Button
@@ -517,8 +523,9 @@ Item {
                 onClicked: root.conversionService.conversionIndex--
             }
             ActionButton {
+                appearance: root.appearance
                 visible: root.conversionMode
-                enabled: !root.conversionService?.busy && root.conversionService?.conversionIndex < (root.conversionService?.conversionSession?.conflicts.length || 0) - 1
+                enabled: (root.zipReview || !root.conversionService?.busy) && root.conversionService?.conversionIndex < (root.conversionService?.conversionSession?.conflicts.length || 0) - 1
                 label: card.width < 500 ? "›" : "Next"
                 minimumWidth: card.width < 500 ? 34 : 80
                 Accessible.role: Accessible.Button
@@ -534,16 +541,16 @@ Item {
                 visible: !root.conversionMode
                 Layout.preferredWidth: cancelText.implicitWidth + 28
                 Layout.preferredHeight: 34
-                radius: Theme.radius
-                color: cancelMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : cancelHover.hovered ? Theme.surfaceRaised : Theme.background
+                radius: root.style.radius
+                color: cancelMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : cancelHover.hovered ? root.style.surfaceRaised : root.style.background
                 border.width: 1
-                border.color: Theme.border
+                border.color: root.style.border
                 opacity: root.conflictService.busy ? 0.5 : 1
                 Text {
                     id: cancelText
                     anchors.centerIn: parent
                     text: "Cancel"
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                 }
@@ -562,11 +569,12 @@ Item {
                 }
             }
             ActionButton {
+                appearance: root.appearance
                 visible: root.conversionMode
-                enabled: !root.conversionService?.busy && !root.conversionService?.conversionSession?.remoteAttempted && root.conversionService?.conversionCanCancel !== false
-                label: root.allowLocalOnly || root.conversionService?.conversionKind === "local-to-synced" ? "Cancel conversion" : root.conversionService?.conversionKind === "local-preserve" ? "Cancel preservation" : "Cancel deletion"
+                enabled: (root.zipReview || !root.conversionService?.busy) && !root.conversionService?.conversionSession?.remoteAttempted && root.conversionService?.conversionCanCancel !== false
+                label: root.zipReview ? card.width < 340 ? "Skip" : "Skip calendar" : root.allowLocalOnly || root.conversionService?.conversionKind === "local-to-synced" ? "Cancel conversion" : root.conversionService?.conversionKind === "local-preserve" ? "Cancel preservation" : "Cancel deletion"
                 activeFocusOnTab: enabled
-                border.color: activeFocus ? Theme.text : Theme.border
+                border.color: activeFocus ? root.style.text : root.style.border
                 Accessible.role: Accessible.Button
                 Accessible.name: label
                 Accessible.onPressAction: clicked()

@@ -6,11 +6,13 @@ import "../common/Theme.js" as Theme
 
 Rectangle {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var eventData
     required property var calendarService
     readonly property var details: eventData ? CalendarMath.eventDetails(eventData, calendarService.calendars) : null
-    readonly property color eventColor: details ? details.color : Theme.accent
+    readonly property color eventColor: details ? details.color : root.style.accent
     readonly property bool writable: eventData && eventData.readOnly !== true
     readonly property string repeatSummary: root.repeatLabel()
     readonly property int labelSpacing: 5
@@ -41,10 +43,10 @@ Rectangle {
         }
     }
 
-    color: Theme.surface
+    color: root.style.surface
     radius: 13
     border.width: 1
-    border.color: Theme.border
+    border.color: root.style.border
     clip: true
     focus: true
 
@@ -124,7 +126,7 @@ Rectangle {
             }
             text: root.details ? root.details.title : "Untitled"
             textFormat: Text.PlainText
-            color: Theme.text
+            color: root.style.text
             font.pixelSize: 20
             font.weight: Font.DemiBold
             wrapMode: Text.Wrap
@@ -142,14 +144,14 @@ Rectangle {
             width: 20
             height: 20
             radius: 16
-            color: closeMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : closeHover.hovered ? Theme.surfaceRaised : Theme.surface
+            color: closeMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : closeHover.hovered ? root.style.surfaceRaised : root.style.surface
             border.width: 0
-            border.color: Theme.border
+            border.color: root.style.border
 
             Text {
                 anchors.centerIn: parent
                 text: ""
-                color: Theme.text
+                color: root.style.text
                 font.pixelSize: 18
             }
 
@@ -193,7 +195,7 @@ Rectangle {
 
             Text {
                 text: "WHEN"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1.2
                 font.weight: Font.DemiBold
@@ -203,7 +205,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.topMargin: root.labelSpacing - detailsColumn.spacing
                 text: root.timeLabel()
-                color: Theme.text
+                color: root.style.text
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
             }
@@ -217,7 +219,7 @@ Rectangle {
 
                 Text {
                     text: "REPEAT"
-                    color: Theme.textMuted
+                    color: root.style.textMuted
                     font.pixelSize: 9
                     font.letterSpacing: 1.2
                     font.weight: Font.DemiBold
@@ -227,7 +229,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: root.repeatSummary
                     textFormat: Text.PlainText
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -238,12 +240,12 @@ Rectangle {
                 Layout.preferredHeight: 1
                 Layout.topMargin: -detailsColumn.spacing
                 Layout.alignment: Qt.AlignTop
-                color: Theme.border
+                color: root.style.border
             }
 
             Text {
                 text: "CALENDAR"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1.2
                 font.weight: Font.DemiBold
@@ -266,7 +268,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: root.details ? root.details.calendarName : "Unknown calendar"
                     textFormat: Text.PlainText
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
@@ -279,12 +281,12 @@ Rectangle {
                 Layout.preferredHeight: 1
                 Layout.topMargin: -detailsColumn.spacing
                 Layout.alignment: Qt.AlignTop
-                color: Theme.border
+                color: root.style.border
             }
 
             Text {
                 text: "LOCATION"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1.2
                 font.weight: Font.DemiBold
@@ -295,7 +297,7 @@ Rectangle {
                 Layout.topMargin: root.labelSpacing - detailsColumn.spacing
                 text: root.details ? root.details.location : "No location"
                 textFormat: Text.PlainText
-                color: Theme.text
+                color: root.style.text
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
             }
@@ -305,12 +307,12 @@ Rectangle {
                 Layout.preferredHeight: 1
                 Layout.topMargin: -detailsColumn.spacing
                 Layout.alignment: Qt.AlignTop
-                color: Theme.border
+                color: root.style.border
             }
 
             Text {
                 text: "DESCRIPTION"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1.2
                 font.weight: Font.DemiBold
@@ -321,7 +323,7 @@ Rectangle {
                 Layout.topMargin: root.labelSpacing - detailsColumn.spacing
                 text: root.details ? root.details.description : "No description"
                 textFormat: Text.PlainText
-                color: Theme.text
+                color: root.style.text
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
             }
@@ -331,12 +333,12 @@ Rectangle {
                 Layout.preferredHeight: 1
                 Layout.topMargin: -detailsColumn.spacing
                 Layout.alignment: Qt.AlignTop
-                color: Theme.border
+                color: root.style.border
             }
 
             Text {
                 text: "REMINDERS"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 9
                 font.letterSpacing: 1.2
                 font.weight: Font.DemiBold
@@ -354,7 +356,7 @@ Rectangle {
                     Layout.topMargin: index === 0 ? root.labelSpacing - detailsColumn.spacing : 0
                     text: "- " + modelData
                     textFormat: Text.PlainText
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -365,7 +367,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.topMargin: root.labelSpacing - detailsColumn.spacing
                 text: "No reminders"
-                color: Theme.textMuted
+                color: root.style.textMuted
                 font.pixelSize: 13
             }
 
@@ -374,16 +376,16 @@ Rectangle {
                 Layout.preferredHeight: 1
                 Layout.topMargin: -detailsColumn.spacing
                 Layout.alignment: Qt.AlignTop
-                color: Theme.border
+                color: root.style.border
             }
 
             Rectangle {
                 implicitWidth: statusText.implicitWidth + 18
                 implicitHeight: 28
                 radius: 14
-                color: Theme.surfaceRaised
+                color: root.style.surfaceRaised
                 border.width: 1
-                border.color: Theme.border
+                border.color: root.style.border
 
                 Text {
                     id: statusText
@@ -391,7 +393,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: root.details ? root.details.status : "Read-only"
                     textFormat: Text.PlainText
-                    color: Theme.textMuted
+                    color: root.style.textMuted
                     font.pixelSize: 11
                     font.weight: Font.Medium
                 }
@@ -426,6 +428,7 @@ Rectangle {
                 spacing: 8
 
                 ActionButton {
+                    appearance: root.appearance
                     label: root.eventData && root.eventData.recurrence ? "Edit series" : "Edit"
                     primary: true
                     onClicked: root.editRequested(root.eventData)
@@ -436,6 +439,7 @@ Rectangle {
                 }
 
                 ActionButton {
+                    appearance: root.appearance
                     label: root.eventData && root.eventData.recurrence ? "Delete series" : "Delete"
                     destructive: true
                     onClicked: {
@@ -452,6 +456,7 @@ Rectangle {
                 spacing: 8
 
                 ActionButton {
+                    appearance: root.appearance
                     label: root.deleteCommitted ? "Deletion saved" : root.eventData && root.eventData.recurrence ? "Delete entire series" : "Delete permanently"
                     destructive: true
                     enabled: !root.deleteCommitted && !root.deletePending
@@ -472,6 +477,7 @@ Rectangle {
                 }
 
                 ActionButton {
+                    appearance: root.appearance
                     label: "Cancel"
                     onClicked: {
                         root.confirmingDelete = false;
@@ -485,7 +491,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.actionError
                 textFormat: Text.PlainText
-                color: Theme.currentTime
+                color: root.style.currentTime
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
             }

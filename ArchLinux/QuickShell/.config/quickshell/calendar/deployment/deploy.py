@@ -254,7 +254,8 @@ def missing_dependencies():
                              ("stat", "coreutils"), ("sync", "coreutils"), ("yes", "coreutils")):
         if not shutil.which(command):
             packages.add(package)
-    for library, package in (("libical.so.4.0", "libical"), ("libQt6Core.so.6", "qt6-base"), ("libQt6Network.so.6", "qt6-base")):
+    for library, package in (("libical.so.4.0", "libical"), ("libQt6Core.so.6", "qt6-base"),
+                             ("libQt6Network.so.6", "qt6-base"), ("libarchive.so.13", "libarchive")):
         try:
             ctypes.CDLL(library)
         except OSError:

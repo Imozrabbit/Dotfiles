@@ -15,7 +15,7 @@ QtObject {
     property CalendarConflictManager conflictService: CalendarConflictManager {
         profiles: root.registry.ready ? root.registry.profiles : []
         caldav: root.caldav
-        mutationBlocked: root.caldavRemovalBusy
+        mutationBlocked: root.caldavRemovalBusy || root.zipImporter.restoring
     }
     property var profileStoreObjects: []
     readonly property bool importBusy: root.importer.busy
@@ -189,7 +189,7 @@ QtObject {
                 field: "storage",
                 message: "Calendar conversion is running"
             };
-        if (root.pendingLocalMutation || root.pendingEventMutation || syncProcess.running || root.caldavRemovalBusy)
+        if (root.pendingLocalMutation || root.pendingEventMutation || syncProcess.running || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
                 field: "storage",
@@ -266,7 +266,7 @@ QtObject {
     }
 
     function createEvent(eventData, normalized) {
-        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy)
+        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
                 field: "storage",
@@ -294,7 +294,7 @@ QtObject {
     }
 
     function updateEvent(uid, eventData, normalized) {
-        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy)
+        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
                 field: "storage",
@@ -339,7 +339,7 @@ QtObject {
     }
 
     function deleteEvent(uid, revision) {
-        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy)
+        if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
                 field: "storage",
@@ -636,6 +636,25 @@ QtObject {
         }
     }
 
+    property CalendarExportService exporter: CalendarExportService {
+        helperPath: root.nativeHelperPath
+    }
+
+    property CalendarZipImportService zipImporter: CalendarZipImportService {
+        helperPath: root.nativeHelperPath
+        registry: root.registry
+        blocked: !root.registry.ready || !!root.registry.importOwner || !!root.registry.subscriptionOwner || root.localRemovalBusy || root.caldavBusy || root.subscriptionBusy || root.exporter.busy || !!root.pendingLocalMutation || !!root.pendingEventMutation || root.conflictService.busy || !!root.caldav.conversionSession || root.profileStoreObjects.some(store => store.initializing)
+        onFinished: {
+            root.registry.reloadFromDisk();
+            root.subscriptions.configWatcher.reload();
+            root.subscriptions.statusWatcher.reload();
+            root.subscriptions.reload();
+            root.caldav.configWatcher.reload();
+            root.caldav.statusWatcher.reload();
+            root.caldav.reload();
+        }
+    }
+
     property CalendarImportService importer: CalendarImportService {
         registry: root.registry
         helperPath: root.nativeHelperPath
@@ -694,7 +713,7 @@ QtObject {
         delegate: CalendarProfileStore {
             required property var modelData
             profile: modelData
-            mutationBlocked: !root.caldav.ready || root.caldav.conversionBlocked(modelData.id)
+            mutationBlocked: !root.caldav.ready || root.caldav.conversionBlocked(modelData.id) || root.zipImporter.restoring
         }
         onObjectAdded: (index, object) => {
             const stores = root.profileStoreObjects.slice();

@@ -32,12 +32,87 @@ Native build wiring lives in `parse/Makefile`. Before running a development sour
 build its helpers with `make -C parse convert calendar-sync-helper`. Installed release
 packages already contain these tools; clients do not compile them.
 
+For clangd, use a compilation database generated from the Make build, or add
+the flags from `pkg-config --cflags Qt6Core Qt6Network` to `CompileFlags.Add`
+in the local `parse/.clangd`. QtCore flags alone cannot resolve `<QNetworkAccessManager>`.
+
 `dev/`, `parse/test/`, `parse/.clangd` and module-local `AGENTS.md` are local, Git-ignored
 development files. Deployment excludes them, disposable artifacts, `docs/` and `.gitignore`;
 the last two remain in Git. Clients receive prebuilt helpers and runtime/deployment
 scripts, not `parse/src/`, Makefile or source tools. README links point online.
 Fresh clones/client installs lack these tests; keep local test directories for
 automated development checks.
+
+## Live appearance overrides
+
+`common/Theme.js` owns the unchanged built-in defaults. `common/Appearance.js`
+validates partial documents and reports changed leaf paths. One
+`services/AppearanceSettings.qml` instance watches
+`$HOME/.config/quickshell/calendar-local.json` with native `FileView` notifications;
+only missing-file saves use a one-shot debounce. The module never writes that file.
+The service exposes typed color/font properties and the window/layout/view groups.
+See [schema, defaults and bounds](appearance.md).
+
+`shell.qml` passes that instance to `CalendarWindow`, then through every affected
+UI component's `appearance` property. Their `style` binding selects the live object
+or the static Theme fallback for standalone consumers. Do not mutate imported JS
+constants and expect bindings to update, or recreate a Loader/editor on config edits.
+View changes apply only to changed setting paths; user zoom/scroll and drafts survive
+unrelated edits. The default view initializes once after settings become ready.
+Each show/hide operation captures one duration shared by animation and hide timer.
+
+Maintained `test-appearance.js`, `services/test-appearance-qs.py` and
+`ui/test-appearance-qs.py` cover validation, symlinked-parent file watching,
+malformed/partial edits, atomic replacement, deletion/recreation and permission
+recovery; live styles/fonts/resize, drafts, palette focus, startup view and zoom/reset.
+The UI fixture substitutes only native PanelWindow/focus-grab boundaries because
+offscreen Quickshell has no PanelWindow backend. Actual Wayland smoke stays manual.
+Run them with all HOME/XDG/TMP paths under ignored `tmp/<task>/`, using the isolated
+environment in [Checks](#checks), then these commands:
+
+```sh
+node dev/tests/common/test-appearance.js
+python -B dev/tests/services/test-appearance-qs.py
+python -B dev/tests/ui/test-appearance-qs.py
+```
+
+No runtime executable, network setting, singleton registration or dependency was added.
+Both new runtime files belong in `release-files.txt`; retained releases stay immutable.
+
+## Calendar-data ZIP export
+
+`CalendarExportService.qml` runs the existing `calendar-sync-helper` asynchronously.
+`calendar_export.cpp` reads the registry and managed connection records under the
+existing calendar lease, snapshots owned sources and writes ZIP via libarchive.
+`export-zip inspect` checks one local file URL without reading calendar data.
+`export-zip write` requires that selection's revision and explicit replace/refresh flags.
+Original credential paths and raw credential bytes never cross the QML process boundary.
+Online records must come from a stable config other users cannot write. ZIP data
+stays unnamed until publication. Replacement exchanges the two files so a last-moment
+change can be restored or retained instead of deleted. No new daemon or polling.
+
+Run `dev/tests/export/test-zip.py`, `test-zip-refresh.py` and `test-zip-qs.py` with a
+freshly built helper as the argument; keep the build and `CALENDAR_TEST_WORK` under the
+task scratch directory. The refresh test also needs `convert` beside the helper;
+it contacts only a synthetic loopback DAV server. The QML test exercises the
+manager footer, in-app file picker, and explicit ZIP replacement using synthetic
+data. Never use real credentials for tests. See [export contents and risks](export.md).
+Build `output/export_replace_race` in the same staging area and pass it as the second
+argument to `test-zip.py` to simulate an unrelated concurrent save at replacement.
+
+## Calendar-data ZIP import
+
+`import-zip inspect` validates version-1 export ZIPs offline and returns a preview
+bound to archive and registry/config revisions. `import-zip restore` uses the shared
+calendar lease, creates new data without replacing existing targets, and streams
+calendar results and CalDAV choice requests as newline-delimited JSON.
+
+CalDAV import reviews exact authenticated collections, sends only conditional PUTs
+for the chosen changes, and verifies a read-only download before installing its
+mirror, pimsync state, cache and timer. If a PUT may have run and restore stops, the
+private attachment marker and stage block automatic retry. Inspect the reported
+paths, registry, units and server contents before manual cleanup. Do not use
+Attach to remote's retry action on ZIP recovery markers.
 
 ## Recurrence contract
 
@@ -362,29 +437,18 @@ credentials/collections and never change user services.
 
 ## Calendar color presets
 
-`common/ColorPresets.js` validates RGB/Qt ARGB, canonicalizes equivalent opaque colors,
-deduplicates and validates the version-1 document. `services/ColorPresetStore.qml` owns
-missing-file-only seeding and synchronous atomic add/remove writes. The store is shared
-through `CalendarService`; calendar Save remains separate from palette persistence.
+`common/ColorPresets.js` validates and deduplicates RGB/Qt ARGB colors.
+`ColorPresetStore.qml` seeds only a missing file and saves adds/removals atomically,
+separate from calendar Save. Preserve empty palettes and prior state on failed writes.
 
-`ui/ColorPresetPopup.qml` is an inline control, not a window-overlay Popup: it opens above
-its selector, reveals itself through the existing ScrollView when needed, and inherits
-form clipping. Keep the color row bounded to the actual form width; other form fields
-can otherwise enlarge the layout column on narrow windows.
-
-One MouseArea routes physical left/right clicks exclusively. Keep the native Button
-activation for keyboard/accessibility and its pressed feedback. Combining Button selection
-with an independent right-button TapHandler previously selected colors after only 3px of
-movement; drag-threshold cancellation and long holds also lost the menu. Regressions must
-exercise press/move/release and holds, not only stationary clicks.
-
-While the removal action is visible, its first outside press consumes only dismissal.
-It must not select another swatch, save the calendar or close the grid. Ordinary outside
-dismissal resumes afterward. Preserve empty palettes and prior state on failed writes.
+Keep `ColorPresetPopup.qml` inline and within the form width so the ScrollView can
+reveal it. One MouseArea routes left/right clicks; native Button activation handles
+keyboard input. Test pointer drift and holds as well as stationary clicks. The first
+outside press dismisses only the removal action when it is open.
 
 ## Checks
 
-Build dependencies: C++17 compiler, Make, pkg-config, libical, Qt6Core and Qt6Network
+Build dependencies: C++17 compiler, Make, pkg-config, libical, libarchive, Qt6Core and Qt6Network
 (both from `qt6-base`). Tests add Node.js, jq, pimsync and usual POSIX tools; Qt probes
 add Python/PySide6 and QtTest QML. Run from this config with private HOME/all XDG/TMP
 set before Qt. Keep task artifacts under `tmp/<task>/`, disable QML disk cache, and stop
@@ -546,7 +610,7 @@ Then, from the Calendar source root:
 python3 -I -B tools/package-release.py
 ```
 
-The development-only packager reads `VERSION` (currently `0.1.3`) and the explicit
+The development-only packager reads `VERSION` and the explicit
 `release-files.txt` allowlist. It freezes owned, unlinked inputs in private staging,
 builds `convert` and `calendar-sync-helper` with the Makefile, checks ELF architecture,
 and packages runtime files under one `calendar/` root. It never replaces working
@@ -558,7 +622,7 @@ Temporary builds, private HOME/XDG/TMP and validation output stay beneath
 group/world write access. Packaging is not part of routine documentation verification.
 
 Requirements on the development PC: Linux x86_64, Python 3.11+, Make, g++,
-binutils/readelf, pkg-config, libical and Qt6Core/Qt6Network development files.
+binutils/readelf, pkg-config, libical, libarchive and Qt6Core/Qt6Network development files.
 Builds use default Makefile compiler settings without inherited make/compiler overrides.
 HOME, all XDG paths and TMPDIR are private before builds start. Cancellation kills the
 owned build process group before deleting staging.
@@ -566,9 +630,9 @@ owned build process group before deleting staging.
 Each successful invocation creates a new private, Git-ignored directory:
 
 ```text
-dist/releases/calendar-v0.1.3-linux-x86_64-<unique-id>/
-  calendar-v0.1.3-linux-x86_64.tar.gz
-  calendar-v0.1.3-linux-x86_64.tar.gz.sha256
+dist/releases/calendar-v0.1.4-linux-x86_64-<unique-id>/
+  calendar-v0.1.4-linux-x86_64.tar.gz
+  calendar-v0.1.4-linux-x86_64.tar.gz.sha256
 ```
 
 `dist/` is Git-ignored. Maintained whole-app archives stay in `dist/releases/`, separate
@@ -581,7 +645,7 @@ restore or publish old source-building installers from backups.
 Earlier candidates are never overwritten. Handled failures/cancellation clean staging
 without leaving a completed archive/checksum pair. Packager SIGKILL or power loss may
 leave staging for inspected cleanup. From the candidate directory, run
-`sha256sum -c calendar-v0.1.3-linux-x86_64.tar.gz.sha256`; checksums detect corruption,
+`sha256sum -c calendar-v0.1.4-linux-x86_64.tar.gz.sha256`; checksums detect corruption,
 not publisher authenticity.
 
 The archive contains version/runtime manifest, QML/JavaScript, Python/shell deployment
@@ -706,7 +770,7 @@ python3 -I -B dev/tests/installer/test-release-startup-recovery.py OLD_ARCHIVE F
 ```
 
 The preset-updater check requires the same task-local HOME/XDG/TMP isolation and
-`CALENDAR_TEST_WORK` shown above. Pass a retained trusted `0.1.2` archive inside this
+`CALENDAR_TEST_WORK` shown above. Pass a retained trusted `0.1.2` or `0.1.3` archive inside this
 config root. It verifies that the archived controller/policy/entrypoints match source,
 then uses synthetic manifest-only packages to check added preset files, missing/empty/saved
 palette preservation, rollback/confirmation and same-version replacement refusal.

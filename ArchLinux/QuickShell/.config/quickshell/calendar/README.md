@@ -16,8 +16,7 @@ packages with your approval. No client compilation or third-party Python package
 
 ## Install
 
-Examples below target **0.1.3**. Publication is a separate manual step; use the filenames
-of the release you actually downloaded.
+Examples below use **0.1.4**. Use the filenames of the release you downloaded.
 
 Download the `.tar.gz` archive and matching `.sha256` file from a
 [Calendar-specific GitHub Release](https://github.com/Imozrabbit/Dotfiles/releases).
@@ -29,10 +28,10 @@ not publisher compromise. Use a new temporary directory outside the install targ
 Run commands one at a time; continue only if each succeeds and the checksum reports **OK**:
 
 ```sh
-sha256sum -c calendar-v0.1.3-linux-x86_64.tar.gz.sha256
+sha256sum -c calendar-v0.1.4-linux-x86_64.tar.gz.sha256
 mkdir -m 700 calendar-install
-tar -xzf calendar-v0.1.3-linux-x86_64.tar.gz -C calendar-install
-sh calendar-install/calendar/install.sh --archive "$PWD/calendar-v0.1.3-linux-x86_64.tar.gz"
+tar -xzf calendar-v0.1.4-linux-x86_64.tar.gz -C calendar-install
+sh calendar-install/calendar/install.sh --archive "$PWD/calendar-v0.1.4-linux-x86_64.tar.gz"
 ```
 
 This installs to `~/.config/quickshell/calendar` with no calendars. It does not launch
@@ -78,22 +77,26 @@ while this Quickshell configuration runs, even if its window/calendar is hidden.
 
 ### Color presets
 
-In **Manage calendars**, click the color square beside the hex field to open the preset
-grid above the field. Left-click a swatch to select it, or use the arrow keys and
-**Enter**/**Space**. Selection changes the form only; **Save** still saves the calendar.
-Enter a custom `#rrggbb` or Qt `#aarrggbb` value (alpha first) and click **Save as preset**
-to keep it immediately. Invalid or equivalent already-saved colors cannot be added again.
-Right-click a saved swatch and choose **Remove preset** to remove it from the palette
-immediately, without changing the form's hex value or any calendar color. Removal has
-no **Delete** shortcut. Canceling the calendar form does not undo saved/removed presets.
-While **Remove preset** is shown, clicking elsewhere dismisses only that option;
-the grid stays open and the click does not select or save anything. A later outside
-click closes the grid; **Escape** dismisses the removal option first, then the grid.
+In **Manage calendars**, click the color square to pick a swatch. Enter `#rrggbb`
+or `#aarrggbb` (alpha first) and click **Save as preset** to keep it. Right-click a
+swatch and choose **Remove preset** to remove it. Preset changes save immediately;
+use **Save** to apply a color to the calendar.
 
-On first use, the palette starts with the colors of your configured calendars. Presets
-stay saved if those calendars change color or are removed. They are local to this machine,
-stored in `${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-calendar/color-presets.json`.
-Removing every preset leaves an empty palette across restarts.
+### Appearance overrides
+
+In **0.1.4** or later, add `~/.config/quickshell/calendar-local.json` beside
+`calendar/` to change colors, fonts, window size and opacity, spacing or view defaults.
+Most changes apply live; the default view takes effect on restart.
+Start with the [full default config](docs/appearance.md#complete-defaults).
+
+### ZIP backup and restore
+
+In **0.1.4** or later, open **Manage calendars → Export** to back up your calendars,
+or **Import** to preview and restore a ZIP. For ID collisions, rename the incoming
+calendar or skip it. See the [ZIP backup and restore guide](docs/export.md).
+
+**ZIPs are unencrypted** and can contain private events, subscription links and CalDAV
+passwords. Keep them private and import only backups you trust.
 
 ## Guides
 
@@ -117,11 +120,10 @@ Removing every preset leaves an empty palette across restarts.
 
 ### Implemented for 0.1.3
 
-Local release preparation; GitHub publication pending.
-
 - [x] Calendar color presets: select, save custom RGB/ARGB colors and remove saved swatches.
 
-### Planned features
+### Implemented for 0.1.4
 
-- [ ] Portable export/import for profiles, events, recurrence, source settings,
-  credentials and machine-specific recovery/state—not just ICS files.
+- [x] Live appearance overrides.
+- [x] Portable ZIP export for profiles, original event data and connection settings.
+- [x] ZIP import with offline preview, rename/skip for ID collisions and CalDAV conflict review.

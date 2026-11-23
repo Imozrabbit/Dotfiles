@@ -1,7 +1,8 @@
-#include "calendar_json.h"
-#include "subscriptions.h"
 #include "caldav.h"
+#include "calendar_export.h"
+#include "calendar_json.h"
 #include "calendar_lock.h"
+#include "calendar_zip_import.h"
 #include "conflict_limits.h"
 #include "conflict_state.h"
 #include "helper.h"
@@ -9,6 +10,7 @@
 #include "series_conflict.h"
 #include "series_group.h"
 #include "series_resolution.h"
+#include "subscriptions.h"
 #include "synced_recurrence.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -100,9 +102,11 @@ bool mutate(const fs::path &directory, const fs::path &output,
         error = "event UID is required";
         return false;
     }
-    if (!validateSyncedCache(output.string(), sourceId, error, operation == "create")) return false;
+    if (!validateSyncedCache(output.string(), sourceId, error, operation == "create"))
+        return false;
     std::string existingPath;
-    if (!syncedSourcePath(directory.string(), uid, existingPath, error)) return false;
+    if (!syncedSourcePath(directory.string(), uid, existingPath, error))
+        return false;
     const fs::path eventPath = existingPath.empty() ? directory / uidFileName(uid) : fs::path(existingPath);
     std::error_code filesystemError;
     const bool hadExistingFile = fs::exists(eventPath, filesystemError);
@@ -169,7 +173,10 @@ bool mutate(const fs::path &directory, const fs::path &output,
         std::ifstream file(eventPath, std::ios::binary);
         const std::string contents((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         auto parsed = parseCalendar(contents);
-        if (!parsed.error.empty()) { error = "event saved but cache parse failed"; return false; }
+        if (!parsed.error.empty()) {
+            error = "event saved but cache parse failed";
+            return false;
+        }
         changed = std::move(parsed.events);
     }
     if (updateSyncedCache(output.string(), sourceId, {uid}, std::move(changed), error, operation == "create"))
@@ -710,13 +717,16 @@ bool verifyMigration(const fs::path &input, const fs::path &sourceDirectory,
 int main(int argc, char **argv) {
     const auto conversionGuard = [](const QString &id) {
         QString error;
-        if (CalDavBackend::conversionAllowed(CalDavBackend::paths(), id, error)) return true;
-        std::cerr << error.toStdString() << '\n'; return false;
+        if (CalDavBackend::conversionAllowed(CalDavBackend::paths(), id, error))
+            return true;
+        std::cerr << error.toStdString() << '\n';
+        return false;
     };
     const auto conversionStateGuard = [&](const QString &path) {
         const auto name = QFileInfo(path).fileName();
-        if (!name.startsWith("conflicts-") || !name.endsWith(".json")) return true;
-        const auto id = name.mid(10, name.size() - 15);
+        if (!name.startsWith("conflicts-") || !name.endsWith(".json"))
+            return true;
+        const auto id       = name.mid(10, name.size() - 15);
         const auto expected = QFileInfo(CalDavBackend::paths().state).path() + "/conflicts-" + id + ".json";
         return QDir::cleanPath(QFileInfo(path).absoluteFilePath()) != QDir::cleanPath(expected) || conversionGuard(id);
     };
@@ -725,14 +735,20 @@ int main(int argc, char **argv) {
         return CalDavBackend::run(app.arguments().mid(2));
     }
     if (argc == 6 && std::string(argv[1]) == "refresh-cache-entry") {
-        if (!conversionGuard(QString::fromUtf8(argv[4]))) return 1;
+        if (!conversionGuard(QString::fromUtf8(argv[4])))
+            return 1;
         std::string error;
         CalendarLock lock(argv[2], error);
-        if (lock.acquired() && refreshSyncedCacheEntry(argv[2], argv[3], argv[4], argv[5], error)) return 0;
+        if (lock.acquired() && refreshSyncedCacheEntry(argv[2], argv[3], argv[4], argv[5], error))
+            return 0;
         std::cerr << error << '\n';
         return 1;
     }
     QCoreApplication application(argc, argv);
+    if (argc >= 2 && std::string(argv[1]) == "export-zip")
+        return CalendarExport::run(application.arguments().mid(2));
+    if (argc >= 2 && std::string(argv[1]) == "import-zip")
+        return CalendarZipImport::run(application.arguments().mid(2));
     if (argc == 2 && (std::string(argv[1]) == "deployment-plan" || std::string(argv[1]) == "deployment-verify"))
         return SubscriptionBackend::deploymentPlan(std::string(argv[1]) == "deployment-verify");
     if (argc >= 2 && std::string(argv[1]) == "subscriptions") {
@@ -746,9 +762,9 @@ int main(int argc, char **argv) {
         for (int index = 2; index < argc; ++index)
             arguments.append(QString::fromUtf8(argv[index]));
         const auto operation = QString::fromUtf8(argv[1]);
-        const bool source = QStringList{"group-prepare", "group-finish", "group-cancel"}.contains(operation);
-        if ((source && arguments.size() >= 3 && !conversionGuard(arguments[2]))
-            || (!source && !arguments.isEmpty() && !conversionStateGuard(arguments[0]))) return 1;
+        const bool source    = QStringList{"group-prepare", "group-finish", "group-cancel"}.contains(operation);
+        if ((source && arguments.size() >= 3 && !conversionGuard(arguments[2])) || (!source && !arguments.isEmpty() && !conversionStateGuard(arguments[0])))
+            return 1;
         std::string error;
         bool sourceCommitted = false;
         if (!runSeriesResolution(QString::fromUtf8(argv[1]), arguments, error, sourceCommitted)) {
@@ -804,7 +820,8 @@ int main(int argc, char **argv) {
     if (argc >= 2 && std::string(argv[1]) == "check-group") {
         if (argc != 6)
             return 2;
-        if (!conversionGuard(QString::fromUtf8(argv[4]))) return 1;
+        if (!conversionGuard(QString::fromUtf8(argv[4])))
+            return 1;
         QString error;
         if (!QStringList{"create", "update", "delete"}.contains(QString::fromUtf8(argv[5])) || !checkSeriesTarget(argv[2], argv[3], QString::fromUtf8(argv[4]), error)) {
             std::cerr << (error.isEmpty() ? "group operation is invalid" : error.toStdString()) << '\n';
@@ -819,7 +836,8 @@ int main(int argc, char **argv) {
                       << "       calendar-sync-helper recover-group directory cache source-id\n";
             return 2;
         }
-        if (!conversionGuard(QString::fromUtf8(argv[4]))) return 1;
+        if (!conversionGuard(QString::fromUtf8(argv[4])))
+            return 1;
         QString error;
         bool committedOrSafe = false;
         bool ok              = false;
@@ -838,7 +856,7 @@ int main(int argc, char **argv) {
                 std::cerr << "Group request JSON is invalid\n";
                 return 1;
             }
-            const auto event     = document.object();
+            const auto event = document.object();
             if (argc == 7 && event.value("uid").toString() != QString::fromUtf8(argv[6])) {
                 std::cerr << "Group request scope changed\n";
                 return 1;
@@ -904,8 +922,8 @@ int main(int argc, char **argv) {
         std::cerr << "Command arguments are invalid\n";
         return 2;
     }
-    if ((QStringList{"mutate", "rebuild"}.contains(QString::fromStdString(command)) && !conversionGuard(QString::fromUtf8(argv[4])))
-        || (QString::fromStdString(command).startsWith("conflict-") && command != "conflict-capture" && !conversionStateGuard(QString::fromUtf8(argv[2])))) return 1;
+    if ((QStringList{"mutate", "rebuild"}.contains(QString::fromStdString(command)) && !conversionGuard(QString::fromUtf8(argv[4]))) || (QString::fromStdString(command).startsWith("conflict-") && command != "conflict-capture" && !conversionStateGuard(QString::fromUtf8(argv[2]))))
+        return 1;
     std::string error;
     bool sourceCommitted = false;
     const bool ok        = std::string(argv[1]) == "rebuild"

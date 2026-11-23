@@ -8,6 +8,8 @@ import "../common/Recurrence.js" as Recurrence
 
 Rectangle {
     id: root
+    property QtObject appearance: null
+    readonly property var style: root.appearance || Theme
 
     required property var calendarService
     required property string mode
@@ -144,10 +146,10 @@ Rectangle {
         }
     }
 
-    color: Theme.surface
+    color: root.style.surface
     radius: 13
     border.width: 1
-    border.color: Theme.border
+    border.color: root.style.border
     focus: true
 
     Keys.onEscapePressed: event => {
@@ -160,7 +162,7 @@ Rectangle {
 
     component FieldLabel: Text {
         Layout.leftMargin: 5
-        color: Theme.textMuted
+        color: root.style.textMuted
         font.pixelSize: 9
         font.letterSpacing: 1.2
         font.weight: Font.DemiBold
@@ -180,6 +182,7 @@ Rectangle {
 
         InlineWheelField {
             id: yearPicker
+            appearance: root.appearance
 
             Layout.fillWidth: true
             Layout.preferredWidth: 100
@@ -194,6 +197,7 @@ Rectangle {
             onSelectionRequested: (index, value) => root.setDatePart(dateRow.target, "year", value)
         }
         InlineWheelField {
+            appearance: root.appearance
             visible: dateRow.showMonth
             Layout.fillWidth: true
             Layout.preferredWidth: 140
@@ -208,6 +212,7 @@ Rectangle {
             onSelectionRequested: (index, value) => root.setDatePart(dateRow.target, "month", index)
         }
         InlineWheelField {
+            appearance: root.appearance
             visible: dateRow.showDay
             Layout.fillWidth: true
             Layout.preferredWidth: 100
@@ -230,7 +235,7 @@ Rectangle {
         Layout.rightMargin: 5
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        color: Theme.currentTime
+        color: root.style.currentTime
         font.pixelSize: 11
         wrapMode: Text.WordWrap
     }
@@ -248,16 +253,16 @@ Rectangle {
         }
         contentItem: Text {
             text: dayToggle.text
-            color: dayToggle.checked ? Theme.background : Theme.text
+            color: dayToggle.checked ? root.style.background : root.style.text
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: Theme.radius
-            color: dayToggle.down ? Qt.darker(dayToggle.checked ? Theme.accent : Theme.surfaceRaised, 1.2) : dayToggle.checked ? Theme.accent : dayToggle.hovered ? Theme.surfaceRaised : Theme.background
+            radius: root.style.radius
+            color: dayToggle.down ? Qt.darker(dayToggle.checked ? root.style.accent : root.style.surfaceRaised, 1.2) : dayToggle.checked ? root.style.accent : dayToggle.hovered ? root.style.surfaceRaised : root.style.background
             border.width: dayToggle.checked ? 0 : 1
-            border.color: Theme.border
+            border.color: root.style.border
         }
     }
 
@@ -267,20 +272,20 @@ Rectangle {
 
         Layout.fillWidth: true
         Layout.preferredHeight: 34
-        color: Theme.text
-        placeholderTextColor: Theme.textMuted
-        selectionColor: Theme.accent
-        selectedTextColor: Theme.background
+        color: root.style.text
+        placeholderTextColor: root.style.textMuted
+        selectionColor: root.style.accent
+        selectedTextColor: root.style.background
         font.pixelSize: 13
-        font.family: Theme.font
+        font.family: root.style.font
         leftPadding: 10
         rightPadding: 10
         Keys.onEscapePressed: event => root.releaseEditorFocus(event)
         background: Rectangle {
-            radius: Theme.radius
-            color: Theme.background
+            radius: root.style.radius
+            color: root.style.background
             border.width: 1
-            border.color: textfield.invalid ? Theme.currentTime : Theme.border
+            border.color: textfield.invalid ? root.style.currentTime : root.style.border
         }
     }
 
@@ -851,16 +856,16 @@ Rectangle {
         anchors.margins: 13
         radius: 13
         height: 50
-        color: Theme.surfaceRaised
+        color: root.style.surfaceRaised
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.mode === "edit" ? "Edit event" : "New event"
-            color: Theme.text
+            color: root.style.text
             font.pixelSize: 21
             font.weight: Font.DemiBold
-            font.family: Theme.font
+            font.family: root.style.font
         }
     }
 
@@ -918,12 +923,12 @@ Rectangle {
                 valueRole: "id"
                 font.pixelSize: 13
                 currentIndex: Math.max(0, root.writableCalendars.findIndex(calendar => calendar.id === root.calendarId))
-                palette.text: Theme.text
-                palette.buttonText: Theme.text
-                palette.windowText: Theme.text
-                palette.base: Theme.background
-                palette.window: Theme.surfaceRaised
-                palette.highlight: Theme.accent
+                palette.text: root.style.text
+                palette.buttonText: root.style.text
+                palette.windowText: root.style.text
+                palette.base: root.style.background
+                palette.window: root.style.surfaceRaised
+                palette.highlight: root.style.accent
                 onActivated: index => root.calendarId = root.writableCalendars[index].id
                 Keys.onEscapePressed: event => {
                     if (calendarCombo.popup.opened)
@@ -937,7 +942,7 @@ Rectangle {
                     rightPadding: calendarCombo.indicator.width + 10
                     text: calendarCombo.displayText
                     textFormat: Text.PlainText
-                    color: Theme.text
+                    color: root.style.text
                     font: calendarCombo.font
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
@@ -946,8 +951,8 @@ Rectangle {
                     x: calendarCombo.width - width - 12
                     y: Math.round((calendarCombo.height - height) / 2)
                     text: ""
-                    color: Theme.textMuted
-                    font.family: Theme.font
+                    color: root.style.textMuted
+                    font.family: root.style.font
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                 }
@@ -964,15 +969,15 @@ Rectangle {
                         leftPadding: 8
                         text: calendarCombo.textAt(calendarOption.index)
                         textFormat: Text.PlainText
-                        color: Theme.text
+                        color: root.style.text
                         font: calendarCombo.font
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                     }
                     background: Rectangle {
                         property bool hovered: calendarOptionHover.hovered
-                        radius: Math.max(0, Theme.radius - 2)
-                        color: calendarOption.down ? Qt.darker(Theme.surfaceRaised, 1.2) : hovered || calendarOption.highlighted || calendarOption.index === calendarCombo.currentIndex ? Theme.surfaceRaised : "transparent"
+                        radius: Math.max(0, root.style.radius - 2)
+                        color: calendarOption.down ? Qt.darker(root.style.surfaceRaised, 1.2) : hovered || calendarOption.highlighted || calendarOption.index === calendarCombo.currentIndex ? root.style.surfaceRaised : "transparent"
                     }
                     HoverHandler {
                         id: calendarOptionHover
@@ -995,17 +1000,17 @@ Rectangle {
                         Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
                     }
                     background: Rectangle {
-                        radius: Theme.radius
-                        color: Theme.background
+                        radius: root.style.radius
+                        color: root.style.background
                         border.width: 1
-                        border.color: Theme.border
+                        border.color: root.style.border
                     }
                 }
                 background: Rectangle {
-                    radius: Theme.radius
-                    color: calendarCombo.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.background
+                    radius: root.style.radius
+                    color: calendarCombo.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.background
                     border.width: 1
-                    border.color: root.errorField === "calendarId" ? Theme.currentTime : Theme.border
+                    border.color: root.errorField === "calendarId" ? root.style.currentTime : root.style.border
                 }
             }
 
@@ -1019,6 +1024,7 @@ Rectangle {
             }
             InlineWheelField {
                 id: repeatPicker
+                appearance: root.appearance
 
                 Layout.fillWidth: true
                 label: ""
@@ -1092,6 +1098,7 @@ Rectangle {
 
                 InlineWheelField {
                     id: startDateField
+                    appearance: root.appearance
                     visible: !root.repeatUsesTimeOnly
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
@@ -1108,6 +1115,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.preferredWidth: root.allDay ? 140 : 106
@@ -1124,6 +1132,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.preferredWidth: root.allDay ? 100 : 54
@@ -1143,6 +1152,7 @@ Rectangle {
 
                 InlineWheelField {
                     id: startHourField
+                    appearance: root.appearance
 
                     visible: !root.allDay
                     Layout.alignment: Qt.AlignVCenter
@@ -1164,6 +1174,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     visible: !root.allDay
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
@@ -1201,6 +1212,7 @@ Rectangle {
 
                 InlineWheelField {
                     id: endDateField
+                    appearance: root.appearance
                     visible: !root.repeatUsesTimeOnly
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
@@ -1217,6 +1229,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.preferredWidth: root.allDay ? 140 : 106
@@ -1233,6 +1246,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.preferredWidth: root.allDay ? 100 : 54
@@ -1252,6 +1266,7 @@ Rectangle {
 
                 InlineWheelField {
                     id: endHourField
+                    appearance: root.appearance
 
                     visible: !root.allDay
                     Layout.alignment: Qt.AlignVCenter
@@ -1273,6 +1288,7 @@ Rectangle {
                 }
 
                 InlineWheelField {
+                    appearance: root.appearance
                     visible: !root.allDay
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
@@ -1305,7 +1321,7 @@ Rectangle {
 
                 Text {
                     text: "Every"
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 12
                 }
                 FormField {
@@ -1330,7 +1346,7 @@ Rectangle {
                             Monthly: "month",
                             Yearly: "year"
                         })[root.repeatFrequency] + (Number(root.repeatIntervalText) === 1 ? "" : "s")
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 12
                 }
             }
@@ -1383,6 +1399,7 @@ Rectangle {
             }
             InlineWheelField {
                 id: repeatMonthPatternPicker
+                appearance: root.appearance
 
                 visible: root.repeatFrequency === "Monthly"
                 Layout.fillWidth: true
@@ -1462,10 +1479,11 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.leftMargin: 5
                             text: root.monthPositionLabels[monthPositionRow.modelData.position === -1 ? 5 : monthPositionRow.modelData.position - 1] + " " + root.weekdayLabels[monthPositionRow.modelData.weekday]
-                            color: Theme.text
+                            color: root.style.text
                             font.pixelSize: 12
                         }
                         ActionButton {
+                            appearance: root.appearance
                             label: "Remove"
                             onClicked: root.removeRepeatMonthPosition(monthPositionRow.index)
                         }
@@ -1476,6 +1494,7 @@ Rectangle {
                     spacing: 4
 
                     InlineWheelField {
+                        appearance: root.appearance
                         Layout.fillWidth: true
                         Layout.preferredWidth: 100
                         label: "POSITION"
@@ -1488,6 +1507,7 @@ Rectangle {
                         onSelectionRequested: (index, value) => root.repeatMonthPosition = index === 5 ? -1 : index + 1
                     }
                     InlineWheelField {
+                        appearance: root.appearance
                         Layout.fillWidth: true
                         Layout.preferredWidth: 140
                         label: "WEEKDAY"
@@ -1500,6 +1520,7 @@ Rectangle {
                         onSelectionRequested: (index, value) => root.repeatMonthWeekday = index
                     }
                     ActionButton {
+                        appearance: root.appearance
                         Layout.alignment: Qt.AlignBottom
                         label: "Add"
                         enabled: !root.repeatMonthPositions.some(value => value.position === root.repeatMonthPosition && value.weekday === root.repeatMonthWeekday)
@@ -1541,10 +1562,11 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.leftMargin: 5
                             text: root.monthValues[yearDateRow.modelData.month - 1] + " " + yearDateRow.modelData.day
-                            color: Theme.text
+                            color: root.style.text
                             font.pixelSize: 12
                         }
                         ActionButton {
+                            appearance: root.appearance
                             label: "Remove"
                             onClicked: root.removeRepeatYearDate(yearDateRow.index)
                         }
@@ -1555,6 +1577,7 @@ Rectangle {
                     spacing: 4
 
                     InlineWheelField {
+                        appearance: root.appearance
                         Layout.fillWidth: true
                         Layout.preferredWidth: 140
                         label: "MONTH"
@@ -1570,6 +1593,7 @@ Rectangle {
                         }
                     }
                     InlineWheelField {
+                        appearance: root.appearance
                         Layout.fillWidth: true
                         Layout.preferredWidth: 70
                         label: "DAY"
@@ -1583,6 +1607,7 @@ Rectangle {
                         onSelectionRequested: (index, value) => root.repeatYearDay = value
                     }
                     ActionButton {
+                        appearance: root.appearance
                         Layout.alignment: Qt.AlignBottom
                         label: "Add"
                         enabled: !root.repeatYearDates.some(value => value.month === root.repeatYearMonth + 1 && value.day === root.repeatYearDay)
@@ -1603,6 +1628,7 @@ Rectangle {
                 text: "REPEAT ENDS"
             }
             InlineWheelField {
+                appearance: root.appearance
                 visible: root.repeatUsesTimeOnly
                 Layout.fillWidth: true
                 label: ""
@@ -1646,7 +1672,7 @@ Rectangle {
                 }
                 Text {
                     text: Number(root.repeatCountText) === 1 ? "occurrence" : "occurrences"
-                    color: Theme.text
+                    color: root.style.text
                     font.pixelSize: 12
                 }
             }
@@ -1679,10 +1705,10 @@ Rectangle {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 30
-                        radius: Theme.radius
-                        color: Theme.background
+                        radius: root.style.radius
+                        color: root.style.background
                         border.width: 1
-                        border.color: Theme.border
+                        border.color: root.style.border
 
                         Text {
                             anchors.left: parent.left
@@ -1691,7 +1717,7 @@ Rectangle {
                             anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: CalendarMath.reminderLabel(reminderType.modelData.minutesBefore)
-                            color: Theme.text
+                            color: root.style.text
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }
@@ -1700,15 +1726,15 @@ Rectangle {
                     Rectangle {
                         Layout.preferredWidth: 66
                         Layout.preferredHeight: 30
-                        radius: Theme.radius
-                        color: removeReminderMouse.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : removeReminderHover.hovered ? Theme.surfaceRaised : Theme.background
+                        radius: root.style.radius
+                        color: removeReminderMouse.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : removeReminderHover.hovered ? root.style.surfaceRaised : root.style.background
                         border.width: 1
-                        border.color: Theme.border
+                        border.color: root.style.border
 
                         Text {
                             anchors.centerIn: parent
                             text: "Remove"
-                            color: Theme.textMuted
+                            color: root.style.textMuted
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
                         }
@@ -1745,18 +1771,18 @@ Rectangle {
                 leftPadding: 5
                 rightPadding: 30
                 font.pixelSize: 12
-                palette.text: Theme.text
-                palette.buttonText: Theme.text
-                palette.windowText: Theme.text
-                palette.base: Theme.background
-                palette.window: Theme.surfaceRaised
-                palette.highlight: Theme.accent
+                palette.text: root.style.text
+                palette.buttonText: root.style.text
+                palette.windowText: root.style.text
+                palette.base: root.style.background
+                palette.window: root.style.surfaceRaised
+                palette.highlight: root.style.accent
                 onActivated: index => root.selectReminderPreset(index)
                 contentItem: Text {
                     leftPadding: reminderPreset.leftPadding
                     rightPadding: reminderPreset.rightPadding
                     text: reminderPreset.displayText
-                    color: Theme.text
+                    color: root.style.text
                     font: reminderPreset.font
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
@@ -1765,8 +1791,8 @@ Rectangle {
                     x: reminderPreset.width - width - 12
                     y: Math.round((reminderPreset.height - height) / 2)
                     text: ""
-                    color: Theme.textMuted
-                    font.family: Theme.font
+                    color: root.style.textMuted
+                    font.family: root.style.font
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                 }
@@ -1782,15 +1808,15 @@ Rectangle {
                     contentItem: Text {
                         leftPadding: 8
                         text: reminderPreset.textAt(reminderOption.index)
-                        color: Theme.text
+                        color: root.style.text
                         font: reminderPreset.font
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                     }
                     background: Rectangle {
                         property bool hovered: reminderOptionHover.hovered
-                        radius: Math.max(0, Theme.radius - 2)
-                        color: reminderOption.down ? Qt.darker(Theme.surfaceRaised, 1.2) : hovered || reminderOption.highlighted || reminderOption.index === reminderPreset.currentIndex ? Theme.surfaceRaised : "transparent"
+                        radius: Math.max(0, root.style.radius - 2)
+                        color: reminderOption.down ? Qt.darker(root.style.surfaceRaised, 1.2) : hovered || reminderOption.highlighted || reminderOption.index === reminderPreset.currentIndex ? root.style.surfaceRaised : "transparent"
                     }
                     HoverHandler {
                         id: reminderOptionHover
@@ -1813,17 +1839,17 @@ Rectangle {
                         Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
                     }
                     background: Rectangle {
-                        radius: Theme.radius
-                        color: Theme.background
+                        radius: root.style.radius
+                        color: root.style.background
                         border.width: 1
-                        border.color: Theme.border
+                        border.color: root.style.border
                     }
                 }
                 background: Rectangle {
-                    radius: Theme.radius
-                    color: reminderPreset.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : Theme.background
+                    radius: root.style.radius
+                    color: reminderPreset.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : root.style.background
                     border.width: 1
-                    border.color: root.errorField === "reminders" ? Theme.currentTime : Theme.border
+                    border.color: root.errorField === "reminders" ? root.style.currentTime : root.style.border
                 }
             }
 
@@ -1840,10 +1866,10 @@ Rectangle {
                     Layout.preferredHeight: 34
                     text: root.customReminderText
                     placeholderText: "Minutes before"
-                    color: Theme.text
-                    placeholderTextColor: Theme.textMuted
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.background
+                    color: root.style.text
+                    placeholderTextColor: root.style.textMuted
+                    selectionColor: root.style.accent
+                    selectedTextColor: root.style.background
                     font.pixelSize: 12
                     leftPadding: 10
                     rightPadding: 10
@@ -1855,23 +1881,23 @@ Rectangle {
                     Keys.onReturnPressed: root.addCustomReminder()
                     onTextEdited: root.customReminderText = text
                     background: Rectangle {
-                        radius: Theme.radius
-                        color: Theme.background
+                        radius: root.style.radius
+                        color: root.style.background
                         border.width: 1
-                        border.color: root.errorField === "reminders" ? Theme.currentTime : Theme.border
+                        border.color: root.errorField === "reminders" ? root.style.currentTime : root.style.border
                     }
                 }
 
                 Rectangle {
                     Layout.preferredWidth: 62
                     Layout.preferredHeight: 34
-                    radius: Theme.radius
-                    color: addReminderMouse.pressed ? Qt.darker(Theme.accent, 1.2) : Theme.accent
+                    radius: root.style.radius
+                    color: addReminderMouse.pressed ? Qt.darker(root.style.accent, 1.2) : root.style.accent
 
                     Text {
                         anchors.centerIn: parent
                         text: "Add"
-                        color: Theme.background
+                        color: root.style.background
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
                     }
@@ -1917,21 +1943,21 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 110
                 text: root.descriptionText
-                color: Theme.text
+                color: root.style.text
                 placeholderText: "Optional"
-                placeholderTextColor: Theme.textMuted
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.background
+                placeholderTextColor: root.style.textMuted
+                selectionColor: root.style.accent
+                selectedTextColor: root.style.background
                 wrapMode: TextEdit.Wrap
                 padding: 10
                 leftPadding: 9
                 Keys.onEscapePressed: event => root.releaseEditorFocus(event)
                 onTextChanged: root.descriptionText = text
                 background: Rectangle {
-                    radius: Theme.radius
-                    color: Theme.background
+                    radius: root.style.radius
+                    color: root.style.background
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: root.style.border
                 }
             }
 
@@ -1956,6 +1982,7 @@ Rectangle {
         height: 50
 
         ActionButton {
+            appearance: root.appearance
             anchors.left: parent.left
             anchors.leftMargin: 17
             label: root.savePending ? "Saving..." : (root.mode === "edit" ? "Save" : "Create")
@@ -1965,6 +1992,7 @@ Rectangle {
         }
 
         ActionButton {
+            appearance: root.appearance
             anchors.right: parent.right
             anchors.rightMargin: 17
             label: "Cancel"

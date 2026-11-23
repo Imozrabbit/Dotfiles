@@ -7,9 +7,14 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import "../common/CalendarMath.js" as CalendarMath
 import "../common/Theme.js" as Theme
+import "../services" as Services
 
 PanelWindow { //qmllint disable uncreatable-type
     id: root
+    property Services.AppearanceSettings appearance: null
+    readonly property var style: root.appearance || Theme
+    property bool appearanceInitialized: false
+    property int transitionDurationMs: Theme.window.animationDurationMs
 
     required property var calendarService
     property date weekDate: new Date()
@@ -17,9 +22,9 @@ PanelWindow { //qmllint disable uncreatable-type
     property date agendaDate: new Date()
     property date now: new Date()
     property string currentView: "week"
-    property int weekZoomPercent: 70
-    property int monthWeeksPerPage: 3
-    property int agendaZoomPercent: 100
+    property int weekZoomPercent: Theme.views.weekZoomPercent
+    property int monthWeeksPerPage: Theme.views.monthWeeksPerPage
+    property int agendaZoomPercent: Theme.views.agendaZoomPercent
     readonly property var loadedView: viewLoader.item
     property date monthVisibleDate: monthDate
     property var selectedEvent: null
@@ -33,8 +38,8 @@ PanelWindow { //qmllint disable uncreatable-type
 
     visible: root.surfaceVisible
     anchors.top: true
-    implicitWidth: Math.min(1020, Math.round((root.displayScreen ? root.displayScreen.width : 1020) * 0.75))
-    implicitHeight: 780
+    implicitWidth: Math.min(root.style.window.maxWidth, Math.round((root.displayScreen ? root.displayScreen.width : root.style.window.maxWidth) * root.style.window.screenWidthPercent / 100))
+    implicitHeight: root.style.window.height
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: true
     focusable: true
@@ -53,13 +58,41 @@ PanelWindow { //qmllint disable uncreatable-type
 
     Timer {
         id: hideTimer
-        interval: 220
+        interval: root.transitionDurationMs
         repeat: false
         onTriggered: {
             if (!root.revealed)
                 root.surfaceVisible = false;
         }
     }
+
+    function applyAppearance(changed) {
+        if (root.appearance && !root.appearance.ready)
+            return;
+        const initial = !root.appearanceInitialized;
+        if (initial) {
+            root.appearanceInitialized = true;
+            root.currentView = root.style.views.defaultView;
+        }
+        for (const entry of [["week", "weekZoomPercent"], ["month", "monthWeeksPerPage"], ["agenda", "agendaZoomPercent"]]) {
+            const view = entry[0], key = entry[1];
+            if (!initial && !changed.includes("views." + key))
+                continue;
+            const value = root.style.views[key];
+            if (root.currentView === view && root.loadedView)
+                root.loadedView.setZoom(value);
+            else
+                root[key] = value;
+        }
+    }
+
+    Connections {
+        target: root.appearance
+        function onApplied(changed) {
+            root.applyAppearance(changed);
+        }
+    }
+    Component.onCompleted: root.applyAppearance([])
 
     function screenForFocusedMonitor() {
         for (const candidate of Quickshell.screens) {
@@ -81,6 +114,7 @@ PanelWindow { //qmllint disable uncreatable-type
 
     function showWindow() {
         hideTimer.stop();
+        root.transitionDurationMs = root.style.window.animationDurationMs;
         const targetScreen = root.screenForFocusedMonitor();
         if (targetScreen)
             root.screen = targetScreen;
@@ -90,6 +124,8 @@ PanelWindow { //qmllint disable uncreatable-type
     }
 
     function hideWindow() {
+        // Keep animation and hide timer matched if settings change mid-transition.
+        root.transitionDurationMs = root.style.window.animationDurationMs;
         root.revealed = false;
         focusGrab.active = false;
         hideTimer.restart();
@@ -116,15 +152,15 @@ PanelWindow { //qmllint disable uncreatable-type
 
         implicitWidth: buttonWidth
         implicitHeight: 30
-        radius: Theme.radius
-        color: textOnly ? "transparent" : navTap.pressed ? Qt.darker(Theme.surfaceRaised, 1.2) : selected || hover.hovered ? Theme.surfaceRaised : Theme.surface
+        radius: root.style.radius
+        color: textOnly ? "transparent" : navTap.pressed ? Qt.darker(root.style.surfaceRaised, 1.2) : selected || hover.hovered ? root.style.surfaceRaised : root.style.surface
         border.width: textOnly ? 0 : 1
-        border.color: selected ? Theme.accent : Theme.border
+        border.color: selected ? root.style.accent : root.style.border
 
         Text {
             anchors.centerIn: parent
             text: button.label
-            color: navTap.pressed ? Qt.darker(button.alert ? Theme.warning : button.selected ? Theme.accent : Theme.text, 1.2) : button.textOnly ? button.alert ? hover.hovered ? Qt.lighter(Theme.warning, 1.2) : Theme.warning : button.selected ? Theme.accent : hover.hovered ? Theme.text : Theme.textMuted : Theme.text
+            color: navTap.pressed ? Qt.darker(button.alert ? root.style.warning : button.selected ? root.style.accent : root.style.text, 1.2) : button.textOnly ? button.alert ? hover.hovered ? Qt.lighter(root.style.warning, 1.2) : root.style.warning : button.selected ? root.style.accent : hover.hovered ? root.style.text : root.style.textMuted : root.style.text
             font.pixelSize: button.label === "" ? 19 : button.label === "" ? 16 : parent.label === "Today" ? 15 : 13
             font.weight: parent.label === "<" || parent.label === ">" ? Font.Bold : Font.Medium
         }
@@ -329,6 +365,7 @@ PanelWindow { //qmllint disable uncreatable-type
     Component {
         id: weekViewComponent
         WeekView {
+            appearance: root.appearance
             calendarService: root.calendarService
             weekStart: CalendarMath.weekStart(root.weekDate)
             now: root.now
@@ -342,6 +379,7 @@ PanelWindow { //qmllint disable uncreatable-type
     Component {
         id: monthViewComponent
         MonthView {
+            appearance: root.appearance
             calendarService: root.calendarService
             selectedDate: root.monthDate
             now: root.now
@@ -358,6 +396,7 @@ PanelWindow { //qmllint disable uncreatable-type
     Component {
         id: agendaViewComponent
         AgendaView {
+            appearance: root.appearance
             calendarService: root.calendarService
             selectedDate: root.agendaDate
             now: root.now
@@ -372,6 +411,7 @@ PanelWindow { //qmllint disable uncreatable-type
         id: detailsPanelComponent
 
         EventDetailsPanel {
+            appearance: root.appearance
             eventData: root.selectedEvent
             calendarService: root.calendarService
             onCloseRequested: root.closeEventDetails()
@@ -384,6 +424,7 @@ PanelWindow { //qmllint disable uncreatable-type
         id: editorPanelComponent
 
         EventEditorPanel {
+            appearance: root.appearance
             calendarService: root.calendarService
             mode: root.editorRequest ? root.editorRequest.mode : "create"
             eventData: root.editorRequest ? root.editorRequest.eventData : null
@@ -425,23 +466,23 @@ PanelWindow { //qmllint disable uncreatable-type
     ClippingRectangle {
         id: panel
 
-        opacity: 0.9
+        opacity: root.style.window.opacity
         layer.enabled: true
 
         width: parent.width
         height: parent.height
         y: root.revealed ? 0 : -height
-        color: Theme.background
+        color: root.style.background
         border.width: 0
         border.color: "transparent"
         topLeftRadius: 0
         topRightRadius: 0
-        bottomLeftRadius: 12
-        bottomRightRadius: 12
+        bottomLeftRadius: root.style.window.bottomCornerRadius
+        bottomRightRadius: root.style.window.bottomCornerRadius
 
         Behavior on y {
             NumberAnimation {
-                duration: 220
+                duration: root.transitionDurationMs
                 easing.type: Easing.OutCubic
             }
         }
@@ -464,16 +505,16 @@ PanelWindow { //qmllint disable uncreatable-type
                 id: headerBar
                 Layout.fillWidth: true
                 Layout.preferredHeight: 55
-                color: Theme.background
+                color: root.style.background
                 border.width: 0
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
-                    spacing: Theme.spacing
+                    spacing: root.style.spacing
 
                     Rectangle {
-                        color: Theme.surface
+                        color: root.style.surface
                         radius: 20
                         implicitHeight: topLeft.implicitHeight + 3
                         implicitWidth: topLeft.implicitWidth + 30
@@ -509,7 +550,7 @@ PanelWindow { //qmllint disable uncreatable-type
                                 buttonWidth: 12
                                 activeFocusOnTab: true
                                 border.width: activeFocus ? 1 : 0
-                                border.color: managerButton.alert ? Theme.warning : Theme.accent
+                                border.color: managerButton.alert ? root.style.warning : root.style.accent
                                 selected: root.managerOpen && !root.conflictOpen
                                 alert: root.calendarService.conflictService.hasConflict
                                 Accessible.role: Accessible.Button
@@ -535,7 +576,7 @@ PanelWindow { //qmllint disable uncreatable-type
                     }
 
                     Rectangle {
-                        color: Theme.surface
+                        color: root.style.surface
                         radius: 20
                         implicitHeight: navRow.implicitHeight + 3
                         implicitWidth: navRow.implicitWidth + 20
@@ -569,7 +610,7 @@ PanelWindow { //qmllint disable uncreatable-type
                 }
 
                 Rectangle {
-                    color: Theme.surface
+                    color: root.style.surface
                     radius: 20
                     implicitHeight: topMiddle.implicitHeight + 3
                     implicitWidth: topMiddle.implicitWidth + 10
@@ -586,10 +627,10 @@ PanelWindow { //qmllint disable uncreatable-type
                         Text {
                             Layout.preferredWidth: 142
                             text: Qt.formatDate(root.currentView === "month" ? root.monthVisibleDate : root.currentView === "week" ? root.weekDate : root.agendaDate, "MMMM yyyy")
-                            font.family: Theme.font
+                            font.family: root.style.font
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: Theme.text
+                            color: root.style.text
                             font.pixelSize: 17
                             font.weight: Font.DemiBold
                         }
@@ -621,10 +662,10 @@ PanelWindow { //qmllint disable uncreatable-type
             z: 50
             width: legendColumn.implicitWidth + 28
             height: legendColumn.implicitHeight + 23
-            radius: Theme.radius
-            color: Theme.surface
+            radius: root.style.radius
+            color: root.style.surface
             border.width: 1
-            border.color: Theme.border
+            border.color: root.style.border
 
             MouseArea {
                 anchors.fill: parent
@@ -637,7 +678,7 @@ PanelWindow { //qmllint disable uncreatable-type
 
                 x: 12
                 y: 12
-                spacing: 8
+                spacing: root.style.layout.legendItemSpacing
 
                 Repeater {
                     model: root.calendarService.calendars
@@ -653,7 +694,7 @@ PanelWindow { //qmllint disable uncreatable-type
                         RowLayout {
                             id: calendarRow
 
-                            spacing: 7
+                            spacing: root.style.layout.legendDotSpacing
 
                             Rectangle {
                                 Layout.preferredWidth: 8
@@ -669,7 +710,7 @@ PanelWindow { //qmllint disable uncreatable-type
                                 Layout.alignment: Qt.AlignVCenter
                                 text: calendarEntry.modelData.name
                                 textFormat: Text.PlainText
-                                color: rowMouse.pressed ? Qt.darker(Theme.textMuted, 1.2) : Theme.textMuted
+                                color: rowMouse.pressed ? Qt.darker(root.style.textMuted, 1.2) : root.style.textMuted
                                 opacity: calendarEntry.modelData.visible || rowMouse.containsMouse ? 1 : 0.5
                                 font.pixelSize: 11
                             }
@@ -716,6 +757,7 @@ PanelWindow { //qmllint disable uncreatable-type
     Component {
         id: managerPanelComponent
         CalendarManagerPanel {
+            appearance: root.appearance
             calendarService: root.calendarService
             onCloseRequested: root.managerOpen = false
             onConflictResolutionRequested: {
@@ -732,6 +774,7 @@ PanelWindow { //qmllint disable uncreatable-type
     Component {
         id: conflictPanelComponent
         ConflictResolutionPanel {
+            appearance: root.appearance
             conflictService: root.calendarService.conflictService
             conversionService: root.conversionConflictOpen ? root.calendarService.caldav : null
             onCloseRequested: {
