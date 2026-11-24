@@ -28,7 +28,8 @@ PanelWindow { // qmllint disable uncreatable-type
     readonly property var batteryService: root.shared.batteryService
     readonly property var mouseBatteryService: root.shared.mouseBatteryService
     readonly property var djiMicBatteryService: root.shared.djiMicBatteryService
-    readonly property var openAiUsageService: root.shared.openAiUsageService
+    readonly property var openAiQuotaService: root.shared.openAiQuotaService
+    readonly property var goQuotaService: root.shared.goQuotaService
     readonly property var mprisService: root.shared.mprisService
     readonly property var bluetoothService: root.shared.bluetoothService
     readonly property var weatherService: root.shared.weatherService
@@ -229,7 +230,7 @@ PanelWindow { // qmllint disable uncreatable-type
             anchors.right: parent.right
             anchors.rightMargin: root.sideMargin
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.modules.network || root.modules.cpu || root.modules.gpu || root.modules.memory || root.modules.volume || root.modules.bluetooth || root.modules.inputMethod || root.modules.brightness || root.modules.battery || root.modules.mouseBattery || root.modules.djiMicBattery || root.modules.openAiUsage || root.modules.clock || root.modules.calendar || root.modules.notifications
+            visible: root.modules.network || root.modules.cpu || root.modules.gpu || root.modules.memory || root.modules.volume || root.modules.bluetooth || root.modules.inputMethod || root.modules.brightness || root.modules.battery || root.modules.mouseBattery || root.modules.djiMicBattery || root.modules.quota || root.modules.clock || root.modules.calendar || root.modules.notifications
             z: 1
 
             Network.NetworkUsage {
@@ -409,17 +410,24 @@ PanelWindow { // qmllint disable uncreatable-type
                 }
             }
 
-            Widgets.OpenAiUsage {
-                visible: root.modules.openAiUsage
-                display: root.configuration.openAiUsage.display
+            Widgets.Quota {
+                visible: root.modules.quota
+                providers: root.configuration.quota.providers
+                displays: ({
+                        openai: root.configuration.quota.openai.display,
+                        go: root.configuration.quota.go.display
+                    })
+                services: ({
+                        openai: root.openAiQuotaService,
+                        go: root.goQuotaService
+                    })
                 theme: root.theme
-                snapshot: root.openAiUsageService?.snapshot ?? null
-                available: root.openAiUsageService?.available ?? false
-                error: root.openAiUsageService?.error ?? "No quota reading available"
                 currentDate: root.shared.clock?.date ?? new Date()
                 onRefreshRequested: force => {
-                    if (root.openAiUsageService)
-                        root.openAiUsageService.refresh(force);
+                    if (root.openAiQuotaService)
+                        root.openAiQuotaService.refresh(force);
+                    if (root.goQuotaService)
+                        root.goQuotaService.refresh(force);
                 }
                 // qmllint disable Quick.layout-positioning
                 transform: Translate {

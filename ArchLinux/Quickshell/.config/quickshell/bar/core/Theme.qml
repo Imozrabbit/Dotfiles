@@ -105,9 +105,9 @@ QtObject {
     property color overloadColor: "#FF3B30"
     property int systemUsageFontSize: fontSizeMedium
 
-    // OpenAI subscription usage chip.
-    property color openAiUsageBg: root.backgrounds.openAiUsage ?? "#30291F"
-    property color openAiUsageColor: calendarHeaderColor
+    // Provider subscription usage chip.
+    property color quotaBg: root.backgrounds.quota ?? "#30291F"
+    property color quotaColor: calendarHeaderColor
 
     // -----------------------------------------------------------------------
     // Network usage

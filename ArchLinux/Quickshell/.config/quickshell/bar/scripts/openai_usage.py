@@ -61,6 +61,7 @@ def normalize_usage(payload, fetched_at):
         except InvalidOperation:
             pass
     return {
+        "provider": "openai",
         "plan": payload.get("plan_type") if isinstance(payload.get("plan_type"), str) else "unknown",
         "allowed": limit["allowed"],
         "limitReached": limit["limit_reached"],

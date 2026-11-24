@@ -6,12 +6,39 @@ function backgroundSettings(override) {
     const result = {};
     if (!isObject(override))
         return result;
-    for (const name of ["workspaces", "media", "network", "cpu", "gpu", "memory", "controls", "openAiUsage", "timeDate",
+    for (const name of ["workspaces", "media", "network", "cpu", "gpu", "memory", "controls", "quota", "timeDate",
         "calendar", "wifi", "bluetooth", "battery", "protonManager", "tooltips"]) {
         const value = override[name];
         if (typeof value === "string" && (value === "transparent"
             || /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value) && value.trim() === value))
             result[name] = value;
+    }
+    return result;
+}
+
+function quotaSettings(base, override) {
+    const supported = { openai: ["5h", "week"], go: ["5h", "week", "month"] };
+    const defaults = { openai: ["week"], go: ["5h", "week", "month"] };
+    const result = {
+        providers: (base?.providers || ["openai"]).slice(),
+        openai: { display: (base?.openai?.display || defaults.openai).slice() },
+        go: { display: (base?.go?.display || defaults.go).slice() }
+    };
+    if (!isObject(override))
+        return result;
+    if (Array.isArray(override.providers)) {
+        const providers = override.providers.filter((id, index, entries) =>
+            Object.prototype.hasOwnProperty.call(supported, id) && entries.indexOf(id) === index);
+        if (providers.length > 0)
+            result.providers = providers;
+    }
+    for (const id of ["openai", "go"]) {
+        const display = override[id]?.display;
+        if (!Array.isArray(display))
+            continue;
+        const valid = display.filter((tier, index, entries) => supported[id].includes(tier) && entries.indexOf(tier) === index);
+        if (valid.length > 0)
+            result[id].display = valid;
     }
     return result;
 }
@@ -36,8 +63,6 @@ function applyFields(target, override, moduleNames) {
     if (isObject(override.mouseBattery) && typeof override.mouseBattery.name === "string"
         && override.mouseBattery.name.trim() !== "" && override.mouseBattery.name.length <= 128)
         target.mouseBattery = { name: override.mouseBattery.name.trim() };
-    if (isObject(override.openAiUsage) && ["weekly", "fiveHour", "both"].includes(override.openAiUsage.display))
-        target.openAiUsage = { display: override.openAiUsage.display };
     if (isObject(override.modules)) {
         for (const name of moduleNames) {
             if (typeof override.modules[name] === "boolean")
@@ -100,7 +125,7 @@ function resolveConfig(defaults, text, previous) {
         dns: Object.assign({ providers: [], preferredProvider: "" }, defaults.dns || {}),
         launchers: launcherEntries(defaults.launchers || []),
         mouseBattery: Object.assign({}, defaults.mouseBattery),
-        openAiUsage: { display: defaults.openAiUsage?.display || "weekly" },
+        quota: quotaSettings(defaults.quota, null),
         vpn: { routerManagedSsids: (defaults.vpn?.routerManagedSsids || []).slice(),
             schoolService: defaults.vpn?.schoolService || "", schoolInterface: defaults.vpn?.schoolInterface || "ppp0",
             schoolName: defaults.vpn?.schoolName || "School VPN" },
@@ -118,6 +143,7 @@ function resolveConfig(defaults, text, previous) {
     if (!isObject(local))
         return previous || result;
     const names = Object.keys(defaults.modules);
+    result.quota = quotaSettings(defaults.quota, local.quota);
     if (isObject(local.dns)) {
         if (Object.prototype.hasOwnProperty.call(local.dns, "providers"))
             result.dns.providers = JSON.stringify(local.dns.providers).length <= 32768 ? local.dns.providers : null;
@@ -153,6 +179,8 @@ function resolveConfig(defaults, text, previous) {
                 continue;
             const output = { modules: {} };
             applyFields(output, local.monitors[name], names);
+            if (isObject(local.monitors[name].quota))
+                output.quota = quotaSettings(result.quota, local.monitors[name].quota);
             if (isObject(local.monitors[name].workspaceDisplay))
                 output.workspaceDisplay = local.monitors[name].workspaceDisplay;
             result.monitors[name] = output;
@@ -219,7 +247,7 @@ function screenConfig(config, name) {
         backgrounds: Object.assign({}, config.backgrounds, override.backgrounds),
         launchers: override.launchers === undefined ? config.launchers : override.launchers,
         mouseBattery: override.mouseBattery || config.mouseBattery,
-        openAiUsage: override.openAiUsage || config.openAiUsage,
+        quota: override.quota || config.quota,
         workspaceDisplay: workspaceSettings(config.workspaceDisplay, override.workspaceDisplay),
         modules: modules
     };

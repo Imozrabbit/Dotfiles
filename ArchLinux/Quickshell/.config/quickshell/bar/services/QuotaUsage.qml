@@ -2,12 +2,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-import "OpenAiUsage.js" as Usage
+import "QuotaUsage.js" as Usage
 
 Scope {
     id: root
 
+    required property string provider
     required property date currentDate
+    readonly property string scriptFile: root.provider === "go" ? "scripts/opencode_go_usage.py" : "scripts/openai_usage.py"
     property var snapshot: null
     property bool available: false
     property string error: "No quota reading available"
@@ -19,7 +21,7 @@ Scope {
     readonly property double nextResetAt: {
         if (!root.snapshot)
             return 0;
-        const times = [root.snapshot.fiveHour?.resetAt, root.snapshot.weekly?.resetAt].filter(value => typeof value === "number" && value > root.snapshot.fetchedAt);
+        const times = [root.snapshot.fiveHour?.resetAt, root.snapshot.weekly?.resetAt, root.snapshot.monthly?.resetAt].filter(value => typeof value === "number" && value > root.snapshot.fetchedAt);
         return times.length > 0 ? Math.min(...times) : 0;
     }
     readonly property bool resetDue: root.nextResetAt > 0 && root.currentDate.getTime() >= root.nextResetAt
@@ -56,7 +58,7 @@ Scope {
         watchdog.stop();
         root.queryPending = false;
         const data = root.exitCode === 0 ? Usage.parseStatus(queryOutput.text) : null;
-        if (!data) {
+        if (!data || data.provider !== root.provider) {
             root.available = false;
             root.error = root.exitCode === 0 ? "Invalid quota response" : queryError.text.trim().slice(0, 200) || "Quota query failed";
             return;
@@ -68,7 +70,7 @@ Scope {
 
     Process {
         id: queryProcess
-        command: ["python3", Quickshell.shellPath("scripts/openai_usage.py")]
+        command: ["python3", Quickshell.shellPath(root.scriptFile)]
         stdout: StdioCollector {
             id: queryOutput
             onStreamFinished: {

@@ -32,7 +32,24 @@ Scope {
     readonly property var batteryService: batteryLoader.item
     readonly property var mouseBatteryService: mouseBatteryLoader.item
     readonly property var djiMicBatteryService: djiMicBatteryLoader.item
-    readonly property var openAiUsageService: openAiUsageLoader.item
+    readonly property var openAiQuotaService: openAiQuotaLoader.item
+    readonly property var goQuotaService: goQuotaLoader.item
+    readonly property var quotaProviders: {
+        const settings = root.barConfig.settings;
+        if (!root.barConfig.ready || !settings)
+            return [];
+        const providers = [];
+        for (const screen of Quickshell.screens) {
+            const config = root.barConfig.forScreen(screen.name);
+            if (config.mode === "off" || !config.modules.quota)
+                continue;
+            for (const provider of config.quota.providers) {
+                if (!providers.includes(provider))
+                    providers.push(provider);
+            }
+        }
+        return providers;
+    }
     readonly property var mprisService: mprisLoader.item
     readonly property var bluetoothService: bluetoothLoader.item
     readonly property var weatherService: weatherLoader.item
@@ -147,9 +164,18 @@ Scope {
         Services.Bluetooth {}
     }
     LazyLoader {
-        id: openAiUsageLoader
-        active: root.uses("openAiUsage")
-        Services.OpenAiUsage {
+        id: openAiQuotaLoader
+        active: root.uses("quota") && root.quotaProviders.includes("openai")
+        Services.QuotaUsage {
+            provider: "openai"
+            currentDate: root.clock?.date ?? new Date()
+        }
+    }
+    LazyLoader {
+        id: goQuotaLoader
+        active: root.uses("quota") && root.quotaProviders.includes("go")
+        Services.QuotaUsage {
+            provider: "go"
             currentDate: root.clock?.date ?? new Date()
         }
     }
@@ -165,7 +191,7 @@ Scope {
     }
     LazyLoader {
         id: clockLoader
-        active: root.uses("clock") || root.uses("calendar") || root.uses("openAiUsage")
+        active: root.uses("clock") || root.uses("calendar") || root.uses("quota")
         SystemClock {
             precision: SystemClock.Seconds
         }

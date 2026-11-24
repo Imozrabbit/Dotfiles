@@ -3,6 +3,8 @@
 
 # Main-machine development files stay local, not on GitHub.
 /tests/
+/api/
+/tmp/
 /.qmlls.ini
 AGENTS.md
 

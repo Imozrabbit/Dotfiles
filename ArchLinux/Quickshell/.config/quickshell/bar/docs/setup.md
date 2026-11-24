@@ -55,28 +55,51 @@ before relying on it while recording.
 
 ## Quota
 
-Sign in to ChatGPT through OpenCode, then enable `modules.openAiUsage`.
-This shows subscription allowance, **not billed API-key usage**. OpenCode need
-not stay running. Click the chip to refresh.
+OpenAI uses the ChatGPT login already stored by OpenCode. OpenCode Go uses a
+usage-only API key file. Enable `modules.quota`; OpenCode need not stay running.
+Click the chip to refresh.
 
-Add `"openAiUsage": { "display": "weekly" }` to your override; change `display`
-to `"fiveHour"` or `"both"` as needed. Chips show **percentage remaining**, not used:
-`󰨳 64%`, `󰔛 25%`, or `󰨳 64% · 󰔛 25%`. Tooltip always includes both
-periods and reset times. Missing readings show `N/A` for that period.
+```json
+"quota": {
+  "providers": ["openai", "go"],
+  "openai": { "display": ["5h", "week"] },
+  "go": { "display": ["5h", "week", "month"] }
+}
+```
 
-The tooltip shows **Credits** directly above **Banked resets**, without fractional
-digits (`1364.14` becomes `1364`). This is a credit count, not euros. Missing or
-failed readings show `Unavailable`.
+`providers` controls left-to-right chip order. Each provider's `display` controls
+its tier order. OpenAI supports `5h` and `week`; Go also supports `month`.
+Providers are separated by a slim divider; tiers within one provider use the
+existing dot separator. Omitted or invalid values fall back to the defaults.
+Refresh runs every five minutes and on click; failures stay independent per
+provider.
 
-Five circles summarize banked resets: `● ● ● ● ● +2` means seven. Unknown data
-shows `Unavailable`; the bar never redeems resets or fetches individual expirations.
+Place the Go key at `bar/api/go-usage.key`, owner-only:
 
-The collector reads existing OpenAI credentials locally, without refreshing or
-editing them. It only requests quota data from
-`https://chatgpt.com/backend-api/wham/usage`, never inference, and does not print
-tokens or account details. Renew expired logins in OpenCode; failures show `N/A`.
-This unofficial endpoint may change.
-**Do not put tokens or passwords in `bar-local.json` or sync authentication files.**
+```sh
+install -d -m 700 ~/.config/quickshell/bar/api
+touch ~/.config/quickshell/bar/api/go-usage.key
+chmod 600 ~/.config/quickshell/bar/api/go-usage.key
+# Write the usage-only token into that file with your editor.
+```
+
+The key file is Git-ignored and excluded from client updates. Do not put it in
+`bar-local.json`, source, logs, or a shared archive. Rotate the key if it leaks.
+The collector reads it directly; it never appears in process arguments or output.
+
+Chips show **percentage remaining**, not used: `󰔛 75%`, `󰨳 60%`, `󰃭 20%`, or
+ordered combinations. Missing tiers show `N/A`. The tooltip shows reset times and
+status. OpenAI also shows **Credits** directly above **Banked resets**; fractional
+credit digits are discarded (`1364.14` becomes `1364`). This is a credit count,
+not euros. Go has no credits or banked-reset fields. Five circles summarize OpenAI
+banked resets: `● ● ● ● ● +2` means seven. The bar never redeems resets or fetches
+individual expirations.
+
+The OpenAI collector reads existing credentials locally, without refreshing or
+editing them, and only calls `https://chatgpt.com/backend-api/wham/usage`. The Go
+collector only calls `https://opencode.ai/inference/go/v1/usage`. Neither calls
+inference or prints tokens/account details. Renew expired OpenAI logins in
+OpenCode. This unofficial OpenAI endpoint may change.
 
 ## Battery charge limits
 
@@ -91,6 +114,7 @@ These are local data, not files to distribute with `bar/`:
 | File | Purpose |
 | --- | --- |
 | `$XDG_CONFIG_HOME/quickshell/bar-local.json` (default `~/.config/quickshell/bar-local.json`) | Per-machine settings. |
+| `bar/api/go-usage.key` | Private OpenCode Go usage key; never publish or copy to clients. |
 | `~/.local/state/quickshell/weather.json` | Saved weather locations/cache. |
 | `~/.cache/quickshell/wifi_status.json` | Wi-Fi status cache. |
 | `$XDG_DATA_HOME/opencode/opencode.db` (default `~/.local/share/opencode/opencode.db`) | Existing credentials, opened read-only; legacy `opencode/auth.json` is a fallback. |

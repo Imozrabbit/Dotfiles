@@ -30,8 +30,14 @@ Scope {
             mouseBattery: {
                 name: "WLMouse Beast X"
             },
-            openAiUsage: {
-                display: "weekly"
+            quota: {
+                providers: ["openai"],
+                openai: {
+                    display: ["week"]
+                },
+                go: {
+                    display: ["5h", "week", "month"]
+                }
             },
             launchers: [
                 {
@@ -67,7 +73,7 @@ Scope {
                 battery: true,
                 mouseBattery: false,
                 djiMicBattery: false,
-                openAiUsage: false,
+                quota: false,
                 clock: true,
                 calendar: true,
                 weather: true,

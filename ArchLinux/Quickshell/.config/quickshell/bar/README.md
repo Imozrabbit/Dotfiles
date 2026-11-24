@@ -3,7 +3,7 @@
 A configurable multi-monitor bar for **Hyprland**, built with
 [Quickshell](https://quickshell.org/): workspaces, tray, media, network, system
 stats, device controls, calendar, and weather. Optional modules add Proton
-Manager, peripheral batteries, and ChatGPT/Codex quota.
+Manager, peripheral batteries, and OpenAI/OpenCode Go quota.
 
 ## Install and run
 
@@ -39,20 +39,24 @@ stage=$(mktemp -d)
 curl -fL https://codeload.github.com/Imozrabbit/Dotfiles/tar.gz/refs/heads/thinkpad \
   -o "$stage/dotfiles.tar.gz" &&
 tar -xzf "$stage/dotfiles.tar.gz" -C "$stage" --strip-components=5 \
-  --exclude='*/bar/tests' --exclude='*/__pycache__' \
+  --exclude='*/bar/tests' --exclude='*/bar/api' --exclude='*/__pycache__' \
   --exclude='*/bar/.qmlls.ini' --exclude='*/bar/.gitignore' \
   --exclude='*.py[cod]' --exclude='*.qmlc' --exclude='*.jsc' \
   Dotfiles-thinkpad/ArchLinux/Quickshell/.config/quickshell/bar &&
 mkdir -p "$config_dir" &&
+if [ -d "$config_dir/bar/api" ]; then cp -a "$config_dir/bar/api" "$stage/api"; fi &&
 rm -rf "$config_dir/bar" &&
 mv "$stage/bar" "$config_dir/bar" &&
+if [ -d "$stage/api" ]; then mkdir -p "$config_dir/bar/api" && cp -a "$stage/api/." "$config_dir/bar/api/"; fi &&
 rm -rf "$stage" &&
 qs -c bar -d
 ```
 
 Host settings and saved weather/Wi-Fi data stay untouched. Documentation is
-included; tests, editor files and generated artifacts are Git-ignored and not
-published. Archive exclusions also cover older published revisions.
+included; tests, the private `api/` key file, editor files and generated
+artifacts are Git-ignored and not published. The update command preserves an
+existing `bar/api/` key locally before replacing the folder. Archive exclusions
+also cover older published revisions.
 
 </details>
 
@@ -87,9 +91,9 @@ Save `{}` to reset to defaults.
 
 ### Full example
 
-Most values below match defaults; workspace labels and monitor entries are
-examples. Find monitor names with `hyprctl monitors`. Change host-specific
-Proton paths before enabling Proton Manager.
+Most values below match defaults; workspace labels, monitor entries, and quota
+combinations are examples. Find monitor names with `hyprctl monitors`. Change
+host-specific Proton paths before enabling Proton Manager.
 
 <details>
 <summary>Complete bar-local.json example (all supported options)</summary>
@@ -109,7 +113,7 @@ Proton paths before enabling Proton Manager.
     "gpu": "#242D2C",
     "memory": "#222A34",
     "controls": "#252733",
-    "openAiUsage": "#30291F",
+    "quota": "#30291F",
     "timeDate": "#211E1C",
     "calendar": "#E61F1F1F",
     "wifi": "#991F1F1F",
@@ -129,7 +133,11 @@ Proton paths before enabling Proton Manager.
     "schoolName": "School VPN"
   },
   "mouseBattery": { "name": "WLMouse Beast X" },
-  "openAiUsage": { "display": "weekly" },
+  "quota": {
+    "providers": ["openai", "go"],
+    "openai": { "display": ["5h", "week"] },
+    "go": { "display": ["5h", "week", "month"] }
+  },
   "protonManager": {
     "compatibilityToolsDir": "/home/Steam/.local/share/Steam/compatibilitytools.d",
     "umuConfigPath": "/home/Steam/.config/umu-launcher/config.toml",
@@ -169,7 +177,7 @@ Proton paths before enabling Proton Manager.
     "battery": true,
     "mouseBattery": false,
     "djiMicBattery": false,
-    "openAiUsage": false,
+    "quota": false,
     "clock": true,
     "calendar": true,
     "weather": true,
@@ -187,7 +195,7 @@ Proton paths before enabling Proton Manager.
       "topMediaMode": "hover",
       "mediaPosition": "bottom",
       "backgrounds": { "calendar": "#CC1F1F1F", "tooltips": "#991F1F1F" },
-      "openAiUsage": { "display": "both" }
+      "quota": { "providers": ["openai"], "openai": { "display": ["5h", "week"] } }
     },
     "HDMI-A-1": {
       "mode": "hover",
@@ -195,7 +203,7 @@ Proton paths before enabling Proton Manager.
       "mediaPosition": "top",
       "edgeSpacing": 4,
       "hoverToggleEnabled": false,
-      "openAiUsage": { "display": "fiveHour" },
+      "quota": { "go": { "display": ["month"] } },
       "workspaceDisplay": { "itemSpacing": 8 },
       "modules": { "notifications": false }
     },
@@ -223,10 +231,10 @@ Proton paths before enabling Proton Manager.
 
 Inside a monitor entry, you can override `mode`, `topMediaMode`, `mediaPosition`, `edgeSpacing`,
 `hoverToggleEnabled`, `modules`, `workspaceDisplay`, `launchers`,
-`mouseBattery`, `openAiUsage`, and `backgrounds`. **`dns`, `vpn`, and `protonManager` path settings are global only.**
+`mouseBattery`, `quota`, and `backgrounds`. **`dns`, `vpn`, and `protonManager` path settings are global only.**
 
-Example: DP-1 uses bottom music and both quota periods; HDMI-A-1 uses top music
-and 5-hour quota. Other monitors inherit global settings. Modules must be enabled.
+Example: DP-1 uses bottom music and both OpenAI periods; HDMI-A-1 uses top music
+and Go monthly usage. Other monitors inherit global settings. Modules must be enabled.
 
 To pin/unpin the focused hover bar:
 
@@ -259,7 +267,7 @@ panels and tooltips; no restart or Hyprglass dependency is required.
 | `gpu` | GPU segment | `#242D2C` |
 | `memory` | Memory segment | `#222A34` |
 | `controls` | Shared volume/Bluetooth/input-method/brightness box **and volume/brightness popups** | `#252733` |
-| `openAiUsage` | ChatGPT/Codex quota box | `#30291F` |
+| `quota` | OpenAI/OpenCode Go quota box | `#30291F` |
 | `timeDate` | Shared battery/mouse/microphone/clock/notification box | `#211E1C` |
 | `calendar` | Calendar/weather panel | `#E61F1F1F` |
 | `wifi` | Wi-Fi panel | `#991F1F1F` |
@@ -278,7 +286,7 @@ colors are unchanged; this is not a full-theme editor.
 ### Modules
 
 Set a module to `true` to show it or `false` to hide it. All default to `true`
-except **`protonManager`**, **`mouseBattery`**, and **`openAiUsage`**.
+except **`protonManager`**, **`mouseBattery`**, and **`quota`**.
 
 | Module | What you get |
 | --- | --- |
@@ -301,7 +309,7 @@ except **`protonManager`**, **`mouseBattery`**, and **`openAiUsage`**.
 | `battery` | Charge, health, power profiles, and supported charge limits. |
 | `mouseBattery` | Supported WLMouse battery level; independent of laptop battery. |
 | `djiMicBattery` | DJI Mic Mini transmitter battery icons and charging status, beside mouse in the same box. Disabled by default; requires Python 3, PyUSB, libusb, and USB access rule below. |
-| `openAiUsage` | ChatGPT/Codex subscription quota, reset times, and click-to-refresh. |
+| `quota` | OpenAI and OpenCode Go subscription quotas, reset times, and click-to-refresh. |
 | `clock` | Time and date. |
 | `calendar` | Monthly calendar popup. |
 | `weather` | Open-Meteo location search and forecasts. Requires `calendar`. |
@@ -360,7 +368,9 @@ color/alpha with `backgrounds.tooltips`; the default remains unchanged.
 | `launchers[].tooltip` | Optional hover text. Use `\n` for a new line. |
 | `launchers[].leftCommand` / `rightCommand` | Program plus arguments for each click, e.g. `["qt6ct"]`. Omitted or `[]` does nothing. No shell expansion. |
 | `mouseBattery.name` | Name displayed in the mouse tooltip. Default: `WLMouse Beast X`; does not change device detection. |
-| `openAiUsage.display` | Quota remaining on the chip: `weekly` (default), `fiveHour`, or `both`. Both shows weekly first, then 5-hour, separated by a dot. Calendar/timer icons identify each period. |
+| `quota.providers` | Ordered providers to show: `openai`, `go`, or both. Default: `["openai"]`. Provider chips are separated by a slim divider. |
+| `quota.openai.display` | Ordered OpenAI tiers: `5h`, `week`. Default: `["week"]`. |
+| `quota.go.display` | Ordered Go tiers: `5h`, `week`, `month`. Default: `["5h", "week", "month"]`. |
 | `dns.providers` | DNS choices in addition to built-in Auto. Defaults to `[]` (Auto only). Entries have a unique `id`, `label`, and `ipv4`/`ipv6` address lists. Optional `tls: true` requires `IP#TLS-hostname` entries and enables strict DoT without plaintext fallback. Invalid entries are hidden with a configuration warning. |
 | `dns.preferredProvider` | Suggested provider ID for new non-home networks. If unset or unknown, suggests the first valid provider, or Auto if none. Does not rewrite existing profiles. |
 | `vpn.routerManagedSsids` | Exact Wi-Fi names where your router is configured for VPN. Default: `[]`. A matching name is **not proof** the router VPN is working. Local VPN takes priority, but tooltip retains router context. |
@@ -398,7 +408,7 @@ Device permissions and account setup are covered in the [setup guide](docs/setup
 
 - [WLMouse battery](docs/setup.md#wlmouse-battery)
 - [DJI Mic Mini battery](docs/setup.md#dji-mic-mini)
-- [ChatGPT/Codex quota](docs/setup.md#quota)
+- [OpenAI and OpenCode Go quota](docs/setup.md#quota)
 - [Battery charge limits](docs/setup.md#battery-charge-limits)
 
 The DJI Mic Mini USB access rule referenced above is bundled in

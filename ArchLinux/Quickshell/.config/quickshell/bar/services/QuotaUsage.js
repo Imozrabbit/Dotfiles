@@ -10,10 +10,14 @@ function parseStatus(text) {
     } catch (_) {
         return null;
     }
-    if (!data || typeof data.plan !== "string" || typeof data.allowed !== "boolean" || typeof data.limitReached !== "boolean"
-        || !Number.isSafeInteger(data.fetchedAt) || data.fetchedAt <= 0 || !validWindow(data.fiveHour) || !validWindow(data.weekly)
-        || !data.fiveHour && !data.weekly)
+    if (!data || !["openai", "go"].includes(data.provider) || typeof data.plan !== "string"
+        || typeof data.allowed !== "boolean" || typeof data.limitReached !== "boolean"
+        || !Number.isSafeInteger(data.fetchedAt) || data.fetchedAt <= 0
+        || !validWindow(data.fiveHour) || !validWindow(data.weekly)
+        || data.monthly !== undefined && data.monthly !== null && !validWindow(data.monthly)
+        || !data.fiveHour && !data.weekly && !data.monthly)
         return null;
+    data.monthly = data.monthly ?? null;
     if (!Number.isSafeInteger(data.creditBalance) || data.creditBalance < 0)
         data.creditBalance = null;
     if (!Number.isSafeInteger(data.bankedResets) || data.bankedResets < 0)
@@ -33,11 +37,21 @@ function bankedResetsText(count) {
         + (count > 5 ? " +" + (count - 5) : "");
 }
 
+const tiers = {
+    "5h": ["fiveHour", "󰔛"],
+    week: ["weekly", "󰨳"],
+    month: ["monthly", "󰃭"]
+};
+
 function displayText(display, snapshot, available) {
-    const windows = display === "both" ? ["weekly", "fiveHour"] : [display === "fiveHour" ? "fiveHour" : "weekly"];
-    return windows.map(name => {
+    const configured = Array.isArray(display) ? display.filter(tier => tiers[tier]) : [];
+    const selected = configured.length ? configured : ["5h", "week", "month"].filter(tier => snapshot && snapshot[tiers[tier][0]]);
+    if (!selected.length)
+        return "N/A";
+    return selected.map(tier => {
+        const [name, icon] = tiers[tier];
         const left = available && snapshot ? remaining(snapshot[name]) : null;
-        return (name === "weekly" ? "󰨳 " : "󰔛 ") + (left === null ? "N/A" : Math.round(left) + "%");
+        return icon + " " + (left === null ? "N/A" : Math.round(left) + "%");
     }).join(" · ");
 }
 
