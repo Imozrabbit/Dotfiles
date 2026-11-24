@@ -22,7 +22,15 @@ return {
 					vim.fn.expand("$HOME/.config/arduino/arduino-cli.yaml"),
 				},
 			},
-			jsonls = {},
+			jsonls = {
+				settings = {
+					json = {
+						keepLines = {
+							enable = true,
+						},
+					},
+				},
+			},
 			bashls = {},
 			hyprls = {},
 			clangd = {},
