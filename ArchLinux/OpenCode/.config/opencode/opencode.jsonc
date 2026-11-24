@@ -3,214 +3,61 @@
     "shell": "zsh",
     "default_agent": "plan",
     "share": "disabled",
-    "autoupdate": false,
+    "username": "Big Z"
+    "update": "notify",
     "experimental": {
-        "subagent_depth": 3,
-        "policies": [
-            {
-                "action": "provider.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "provider.use",
-                "resource": "openai",
-                "effect": "allow"
-            },
-            {
-                "action": "provider.use",
-                "resource": "ollama",
-                "effect": "allow"
-            }
-        ]
+        "todo": true,
+        "subagent_depth": 2
+    },
+    "commands": {
+        "review": {
+            "description": "Independent code review",
+            "agent": "plan",
+            "model": "openai/gpt-6.2-sol#max",
+            "subagent": true,
+            "template": "Review $ARGUMENTS. If no target is specified, review all current uncommitted changes, including new files. Check correctness, security, performance, resource efficiency, maintainability, and architectural consistency. Verify unfamiliar APIs against official documentation. Report findings in severity order with file and line references. Do not modify any files."
+        }
     },
     "agents": {
+        "general": {
+            "disabled": true
+        },
         "explore": {
-            "model": "openai/gpt-6.1-terra#low"
+            "model": "openai/gpt-6.1-terra#low",
+            "permissions": [
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "*", "effect": "deny" }
+            ]
         },
         "build": {
-            "model": "openai/gpt-6.1-sol#high",
+            "model": "openai/gpt-6.2-sol#max",
             "permissions": [
-                {
-                    "action": "edit",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "subagent",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "subagent",
-                    "resource": "doc-writer",
-                    "effect": "allow"
-                }
+                { "action": "edit", "resource": "tmp/*", "effect": "allow" },
+                { "action": "edit", "resource": "/tmp/*", "effect": "allow" },
+                { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" }
             ]
         },
         "plan": {
             "model": "openai/gpt-6.1-terra#max",
             "permissions": [
-                {
-                    "action": "edit",
-                    "resource": "*",
-                    "effect": "deny"
-                },
-                {
-                    "action": "subagent",
-                    "resource": "doc-writer",
-                    "effect": "ask"
-                }
-            ]
-        },
-        "conversation": {
-            "model": "openai/gpt-6-luna-fast#medium",
-            "permissions": [
-                {
-                    "action": "*",
-                    "resource": "*",
-                    "effect": "deny"
-                }
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "doc-writer", "effect": "deny" },
+                { "action": "subagent", "resource": "security-auditor", "effect": "deny" }
             ]
         },
         "doc-writer": {
             "model": "openai/gpt-6.1-terra#high",
             "permissions": [
-                {
-                    "action": "*",
-                    "resource": "*",
-                    "effect": "deny"
-                },
-                {
-                    "action": "read",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "glob",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "grep",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "edit",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "websearch",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "webfetch",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "question",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "external_directory",
-                    "resource": "*",
-                    "effect": "deny"
-                }
-            ]
-        },
-        "learn": {
-            "model": "openai/gpt-6.1-terra#high",
-            "permissions": [
-                {
-                    "action": "*",
-                    "resource": "*",
-                    "effect": "deny"
-                },
-                {
-                    "action": "read",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "glob",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "grep",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "subagent",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "skill",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "shell",
-                    "resource": "*",
-                    "effect": "ask"
-                },
-                {
-                    "action": "websearch",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "webfetch",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "question",
-                    "resource": "*",
-                    "effect": "allow"
-                }
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "explore", "effect": "allow" }
             ]
         },
         "security-auditor": {
-            "model": "openai/gpt-6.1-sol#max",
+            "model": "openai/gpt-6.2-sol#max",
             "permissions": [
-                {
-                    "action": "*",
-                    "resource": "*",
-                    "effect": "deny"
-                },
-                {
-                    "action": "read",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "glob",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "grep",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "websearch",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "webfetch",
-                    "resource": "*",
-                    "effect": "allow"
-                }
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "explore", "effect": "allow" }
             ]
         }
     },
@@ -222,106 +69,55 @@
         "@dietrichgebert/ponytail"
     ],
     "permissions": [
-        {
-            "action": "*",
-            "resource": "*",
-            "effect": "ask"
-        },
-        {
-            "action": "todowrite",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "read",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "read",
-            "resource": "*.env",
-            "effect": "deny"
-        },
-        {
-            "action": "read",
-            "resource": "*.env.*",
-            "effect": "deny"
-        },
-        {
-            "action": "read",
-            "resource": "*.env.example",
-            "effect": "allow"
-        },
-        {
-            "action": "grep",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "glob",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "shell",
-            "resource": "*",
-            "effect": "ask"
-        },
-        {
-            "action": "shell",
-            "resource": "git status *",
-            "effect": "allow"
-        },
-        {
-            "action": "shell",
-            "resource": "git diff *",
-            "effect": "allow"
-        },
-        {
-            "action": "shell",
-            "resource": "git log *",
-            "effect": "allow"
-        },
-        {
-            "action": "shell",
-            "resource": "git show *",
-            "effect": "allow"
-        },
-        {
-            "action": "subagent",
-            "resource": "*",
-            "effect": "ask"
-        },
-        {
-            "action": "subagent",
-            "resource": "doc-writer",
-            "effect": "allow"
-        },
-        {
-            "action": "subagent",
-            "resource": "security-auditor",
-            "effect": "deny"
-        },
-        {
-            "action": "skill",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "question",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "webfetch",
-            "resource": "*",
-            "effect": "allow"
-        },
-        {
-            "action": "websearch",
-            "resource": "*",
-            "effect": "allow"
-        }
+        { "action": "*", "resource": "*", "effect": "ask" },
+
+        { "action": "todowrite", "resource": "*", "effect": "allow" },
+
+        { "action": "read", "resource": "*.md", "effect": "allow" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "read", "resource": "secrets/*", "effect": "deny" },
+        { "action": "read", "resource": "*/secrets/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.ssh/passwords/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.local/share/opencode/auth.json", "effect": "deny" },
+        { "action": "read", "resource": ".ssh/ed25519/*", "effect": "deny" },
+        { "action": "read", "resource": ".ssh/passwords/*", "effect": "deny" },
+        { "action": "read", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
+
+        { "action": "edit", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
+        { "action": "edit", "resource": "~/.ssh/passwords/*", "effect": "deny" },
+        { "action": "edit", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": "~/.local/share/opencode/opencode.db*", "effect": "deny" },
+        { "action": "edit", "resource": ".ssh/ed25519/*", "effect": "deny" },
+        { "action": "edit", "resource": ".ssh/passwords/*", "effect": "deny" },
+        { "action": "edit", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
+
+
+        { "action": "grep", "resource": "*", "effect": "allow" },
+
+        { "action": "glob", "resource": "*", "effect": "allow" },
+
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+
+        { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+
+        { "action": "skill", "resource": "*", "effect": "allow" },
+
+        { "action": "question", "resource": "*", "effect": "allow" },
+
+        { "action": "webfetch", "resource": "*", "effect": "allow" },
+
+        { "action": "websearch", "resource": "*", "effect": "allow" }
     ],
     "watcher": {
         "ignore": [
@@ -331,18 +127,18 @@
             ".DS_Store"
         ]
     },
-    "providers": {
-        "ollama": {
-            "package": "aisdk:@ai-sdk/openai-compatible",
-            "name": "Ollama",
-            "settings": {
-                "baseURL": "http://localhost:11434/v1"
-            },
-            "models": {
-                "gemma4:12b": {
-                    "name": "gemma4 12b"
-                }
-            }
-        }
-    }
+    // "providers": {
+    //     "ollama": {
+    //         "package": "aisdk:@ai-sdk/openai-compatible",
+    //         "name": "Ollama",
+    //         "settings": {
+    //             "baseURL": "http://localhost:11434/v1"
+    //         },
+    //         "models": {
+    //             "gemma4:12b": {
+    //                 "name": "gemma4 12b"
+    //             }
+    //         }
+    //     }
+    // }
 }
