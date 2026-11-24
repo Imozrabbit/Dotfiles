@@ -8,7 +8,9 @@ hl.config({
 		-- Focus will shift to the window under the cursor when a window is closed
 		focus_on_close = 1,
 	},
-	cursor = {},
+	cursor = {
+		no_hardware_cursors = 1,
+	},
 })
 
 hl.device({

@@ -27,6 +27,12 @@ hl.config({
 		-- Disable fade animation on hyprsunset
 		ctm_animation = 0,
 
-		cm_auto_hdr = 2,
+		-- HDR Optimization
+		-- Allows color management without shader-based processing whenever possible
+		non_shader_cm = 1,
+		-- Disables retaining an additional unmodified SDR framebuffer for screen capture
+		keep_unmodified_copy = 0,
+		-- Allows eligible fullscreen games to bypass normal compositor rendering, potentially reducing latency and GPU overhead
+		direct_scanout = 2,
 	},
 })
