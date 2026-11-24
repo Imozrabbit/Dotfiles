@@ -23,7 +23,7 @@
             "disabled": true
         },
         "explore": {
-            "model": "openai/gpt-6.1-terra#low",
+            "model": "opencode-go/deepseek-v4.1-flash#max",
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -34,6 +34,7 @@
             "permissions": [
                 { "action": "edit", "resource": "tmp/*", "effect": "allow" },
                 { "action": "edit", "resource": "/tmp/*", "effect": "allow" },
+                { "action": "shell", "resource": "cd *", "effect": "allow" },
                 { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" }
             ]
         },
@@ -107,6 +108,13 @@
         { "action": "shell", "resource": "git diff *", "effect": "allow" },
         { "action": "shell", "resource": "git log *", "effect": "allow" },
         { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "command -v *", "effect": "allow" },
+        { "action": "shell", "resource": "qmllint *", "effect": "allow" },
+        { "action": "shell", "resource": "rg *", "effect": "allow" },
+        { "action": "shell", "resource": "rg *--pre*", "effect": "ask" },
+        { "action": "shell", "resource": "rg *--search-zip*", "effect": "ask" },
+        { "action": "shell", "resource": "rg *-z*", "effect": "ask" },
+
 
         { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
         { "action": "subagent", "resource": "explore", "effect": "allow" },
