@@ -4,6 +4,7 @@
 theme = Monokai Remastered
 font-family = JetBrainsMono Nerd Font
 font-size = 13
+background = #000000
 background-opacity = 0.75
 background-blur = false
 resize-overlay = never
