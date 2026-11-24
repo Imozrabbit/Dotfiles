@@ -26,5 +26,7 @@ hl.config({
 
 		-- Disable fade animation on hyprsunset
 		ctm_animation = 0,
+
+		cm_auto_hdr = 2,
 	},
 })
