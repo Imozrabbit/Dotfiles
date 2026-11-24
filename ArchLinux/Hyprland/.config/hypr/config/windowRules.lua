@@ -70,6 +70,12 @@ window_rule("Zen: opaque", {
 	opaque = true,
 })
 
+window_rule("Ladybird: opaque", {
+	class = "org.ladybird.Ladybird",
+}, {
+	opaque = true,
+})
+
 window_rule("Zen: floating secondary windows", {
 	class = BROWSER,
 	title = "^(Picture-in-Picture|Library)$",
