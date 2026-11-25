@@ -2,7 +2,6 @@
 """Read OpenCode Go subscription usage using the local usage-only API key."""
 
 import json
-import math
 import os
 import stat
 import sys
@@ -37,8 +36,8 @@ def read_key(path=None):
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise QuotaError("OpenCode Go usage key must be a private regular file")
     try:
-        key = path.read_text().strip()
-    except OSError:
+        key = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
         raise QuotaError("Cannot read OpenCode Go usage key") from None
     if not key or len(key) > 4096 or any(character.isspace() for character in key):
         raise QuotaError("Invalid OpenCode Go usage key file")
@@ -61,7 +60,7 @@ def normalize_usage(payload, fetched_at):
     if not isinstance(usage, dict):
         raise QuotaError("Unexpected OpenCode Go usage response")
     windows = {}
-    statuses = []
+    limit_reached = False
     for source, field in (("rolling", "fiveHour"), ("weekly", "weekly"), ("monthly", "monthly")):
         window = usage.get(source)
         if window is None:
@@ -70,18 +69,16 @@ def normalize_usage(payload, fetched_at):
             raise QuotaError("Unexpected OpenCode Go usage window")
         status = window.get("status")
         percent = window.get("percent")
-        if status not in ("ok", "rate-limited") or type(percent) not in (int, float) \
-                or not math.isfinite(percent) or not 0 <= percent <= 100:
+        if status not in ("ok", "rate-limited") or type(percent) not in (int, float) or not 0 <= percent <= 100:
             raise QuotaError("Invalid OpenCode Go usage window")
         try:
             reset = reset_time(window.get("resetsAt"))
         except (TypeError, ValueError, OverflowError):
             raise QuotaError("Invalid OpenCode Go reset time") from None
         windows[field] = {"usedPercent": percent, "resetAt": reset}
-        statuses.append(status)
+        limit_reached = limit_reached or status == "rate-limited"
     if not windows:
         raise QuotaError("OpenCode Go usage windows unavailable")
-    limit_reached = "rate-limited" in statuses
     return {
         "provider": "go",
         "plan": "OpenCode Go",

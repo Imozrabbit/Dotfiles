@@ -9,12 +9,14 @@ Scope {
 
     required property string provider
     required property date currentDate
+    property string plan: "plus"
     readonly property string scriptFile: root.provider === "go" ? "scripts/opencode_go_usage.py" : "scripts/openai_usage.py"
     property var snapshot: null
     property bool available: false
     property string error: "No quota reading available"
     property double lastAttemptAt: 0
     property bool queryPending: false
+    property string queryPlan: ""
     property bool outputFinished: false
     property bool errorFinished: false
     property int exitCode: -1
@@ -29,6 +31,18 @@ Scope {
     onResetDueChanged: {
         if (root.resetDue)
             Qt.callLater(root.refreshAfterReset);
+    }
+
+    onPlanChanged: {
+        root.snapshot = null;
+        root.available = false;
+        root.error = "Refreshing quota";
+        Qt.callLater(root.refreshSelectedPlan);
+    }
+
+    function refreshSelectedPlan() {
+        if (root.queryPlan !== root.plan)
+            root.refresh(true);
     }
 
     function refreshAfterReset() {
@@ -47,6 +61,7 @@ Scope {
         root.outputFinished = false;
         root.errorFinished = false;
         root.exitCode = -1;
+        root.queryPlan = root.plan;
         root.queryPending = true;
         watchdog.restart();
         queryProcess.running = true;
@@ -57,6 +72,10 @@ Scope {
             return;
         watchdog.stop();
         root.queryPending = false;
+        if (root.queryPlan !== root.plan) {
+            Qt.callLater(root.refreshSelectedPlan);
+            return;
+        }
         const data = root.exitCode === 0 ? Usage.parseStatus(queryOutput.text) : null;
         if (!data || data.provider !== root.provider) {
             root.available = false;
@@ -70,7 +89,11 @@ Scope {
 
     Process {
         id: queryProcess
-        command: ["python3", Quickshell.shellPath(root.scriptFile)]
+        command: ["python3", Quickshell.shellPath(root.scriptFile)].concat(root.provider === "openai" ? [root.queryPlan] : [])
+        onRunningChanged: {
+            if (!queryProcess.running && !root.queryPending)
+                Qt.callLater(root.refreshSelectedPlan);
+        }
         stdout: StdioCollector {
             id: queryOutput
             onStreamFinished: {
@@ -95,12 +118,14 @@ Scope {
 
     Timer {
         id: watchdog
-        interval: 15000
+        interval: root.provider === "openai" ? 45000 : 15000
         repeat: false
         onTriggered: {
             root.queryPending = false;
-            root.available = false;
-            root.error = "Quota request timed out";
+            if (root.queryPlan === root.plan) {
+                root.available = false;
+                root.error = "Quota request timed out";
+            }
             queryProcess.running = false;
         }
     }

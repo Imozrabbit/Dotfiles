@@ -16,31 +16,31 @@ function backgroundSettings(override) {
     return result;
 }
 
-function quotaSettings(base, override) {
-    const supported = { openai: ["5h", "week"], go: ["5h", "week", "month"] };
-    const defaults = { openai: ["week"], go: ["5h", "week", "month"] };
-    const result = {
-        providers: (base?.providers || ["openai"]).slice(),
-        openai: { display: (base?.openai?.display || defaults.openai).slice() },
-        go: { display: (base?.go?.display || defaults.go).slice() }
-    };
+function quotaChoices(value, allowed, fallback) {
+    if (!Array.isArray(value))
+        return fallback;
+    const valid = [];
+    for (const entry of value) {
+        if (allowed.includes(entry) && !valid.includes(entry))
+            valid.push(entry);
+    }
+    return valid.length ? valid : fallback;
+}
+
+function quotaSettings(base, override, allowPlan = false) {
     if (!isObject(override))
-        return result;
-    if (Array.isArray(override.providers)) {
-        const providers = override.providers.filter((id, index, entries) =>
-            Object.prototype.hasOwnProperty.call(supported, id) && entries.indexOf(id) === index);
-        if (providers.length > 0)
-            result.providers = providers;
-    }
-    for (const id of ["openai", "go"]) {
-        const display = override[id]?.display;
-        if (!Array.isArray(display))
-            continue;
-        const valid = display.filter((tier, index, entries) => supported[id].includes(tier) && entries.indexOf(tier) === index);
-        if (valid.length > 0)
-            result[id].display = valid;
-    }
-    return result;
+        return base;
+    const plan = override.openai?.plan;
+    return {
+        providers: quotaChoices(override.providers, ["openai", "go"], base.providers),
+        openai: {
+            plan: allowPlan
+                ? quotaChoices(typeof plan === "string" ? [plan] : plan, ["plus", "business"], base.openai.plan)
+                : base.openai.plan,
+            display: quotaChoices(override.openai?.display, ["5h", "week"], base.openai.display)
+        },
+        go: { display: quotaChoices(override.go?.display, ["5h", "week", "month"], base.go.display) }
+    };
 }
 
 function applyFields(target, override, moduleNames) {
@@ -125,7 +125,7 @@ function resolveConfig(defaults, text, previous) {
         dns: Object.assign({ providers: [], preferredProvider: "" }, defaults.dns || {}),
         launchers: launcherEntries(defaults.launchers || []),
         mouseBattery: Object.assign({}, defaults.mouseBattery),
-        quota: quotaSettings(defaults.quota, null),
+        quota: defaults.quota,
         vpn: { routerManagedSsids: (defaults.vpn?.routerManagedSsids || []).slice(),
             schoolService: defaults.vpn?.schoolService || "", schoolInterface: defaults.vpn?.schoolInterface || "ppp0",
             schoolName: defaults.vpn?.schoolName || "School VPN" },
@@ -143,7 +143,7 @@ function resolveConfig(defaults, text, previous) {
     if (!isObject(local))
         return previous || result;
     const names = Object.keys(defaults.modules);
-    result.quota = quotaSettings(defaults.quota, local.quota);
+    result.quota = quotaSettings(result.quota, local.quota, true);
     if (isObject(local.dns)) {
         if (Object.prototype.hasOwnProperty.call(local.dns, "providers"))
             result.dns.providers = JSON.stringify(local.dns.providers).length <= 32768 ? local.dns.providers : null;

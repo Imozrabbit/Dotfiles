@@ -32,11 +32,15 @@ Scope {
     readonly property var batteryService: batteryLoader.item
     readonly property var mouseBatteryService: mouseBatteryLoader.item
     readonly property var djiMicBatteryService: djiMicBatteryLoader.item
-    readonly property var openAiQuotaService: openAiQuotaLoader.item
-    readonly property var goQuotaService: goQuotaLoader.item
+    property string openAiQuotaPlanOverride: ""
+    readonly property var openAiQuotaPlans: root.barConfig.settings.quota.openai.plan
+    readonly property string openAiQuotaPlan: root.openAiQuotaPlans.includes(root.openAiQuotaPlanOverride) ? root.openAiQuotaPlanOverride : root.openAiQuotaPlans[0]
+    readonly property var quotaServices: ({
+            openai: openAiQuotaLoader.item,
+            go: goQuotaLoader.item
+        })
     readonly property var quotaProviders: {
-        const settings = root.barConfig.settings;
-        if (!root.barConfig.ready || !settings)
+        if (!root.barConfig.ready)
             return [];
         const providers = [];
         for (const screen of Quickshell.screens) {
@@ -57,6 +61,17 @@ Scope {
     readonly property var vpnStatus: vpnLoader.item
     readonly property var clock: clockLoader.item
     readonly property var wifiMenu: wifiLoader.item
+
+    onOpenAiQuotaPlansChanged: {
+        if (!root.openAiQuotaPlans.includes(root.openAiQuotaPlanOverride))
+            root.openAiQuotaPlanOverride = "";
+    }
+
+    function switchOpenAiQuotaPlan() {
+        const plans = root.openAiQuotaPlans;
+        if (plans.length > 1)
+            root.openAiQuotaPlanOverride = plans[(plans.indexOf(root.openAiQuotaPlan) + 1) % plans.length];
+    }
 
     function uses(moduleName) {
         return root.barConfig.ready && Quickshell.screens.some(screen => {
@@ -165,15 +180,16 @@ Scope {
     }
     LazyLoader {
         id: openAiQuotaLoader
-        active: root.uses("quota") && root.quotaProviders.includes("openai")
+        active: root.quotaProviders.includes("openai")
         Services.QuotaUsage {
             provider: "openai"
+            plan: root.openAiQuotaPlan
             currentDate: root.clock?.date ?? new Date()
         }
     }
     LazyLoader {
         id: goQuotaLoader
-        active: root.uses("quota") && root.quotaProviders.includes("go")
+        active: root.quotaProviders.includes("go")
         Services.QuotaUsage {
             provider: "go"
             currentDate: root.clock?.date ?? new Date()
@@ -191,7 +207,7 @@ Scope {
     }
     LazyLoader {
         id: clockLoader
-        active: root.uses("clock") || root.uses("calendar") || root.uses("quota")
+        active: root.uses("clock") || root.uses("calendar") || root.quotaProviders.length > 0
         SystemClock {
             precision: SystemClock.Seconds
         }

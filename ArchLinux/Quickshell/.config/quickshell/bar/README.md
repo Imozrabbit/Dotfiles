@@ -43,11 +43,11 @@ tar -xzf "$stage/dotfiles.tar.gz" -C "$stage" --strip-components=5 \
   --exclude='*/bar/.qmlls.ini' --exclude='*/bar/.gitignore' \
   --exclude='*.py[cod]' --exclude='*.qmlc' --exclude='*.jsc' \
   Dotfiles-thinkpad/ArchLinux/Quickshell/.config/quickshell/bar &&
+[ -d "$stage/bar" ] &&
 mkdir -p "$config_dir" &&
-if [ -d "$config_dir/bar/api" ]; then cp -a "$config_dir/bar/api" "$stage/api"; fi &&
+if [ -d "$config_dir/bar/api" ]; then cp -a "$config_dir/bar/api" "$stage/bar/"; fi &&
 rm -rf "$config_dir/bar" &&
 mv "$stage/bar" "$config_dir/bar" &&
-if [ -d "$stage/api" ]; then mkdir -p "$config_dir/bar/api" && cp -a "$stage/api/." "$config_dir/bar/api/"; fi &&
 rm -rf "$stage" &&
 qs -c bar -d
 ```
@@ -135,7 +135,7 @@ host-specific Proton paths before enabling Proton Manager.
   "mouseBattery": { "name": "WLMouse Beast X" },
   "quota": {
     "providers": ["openai", "go"],
-    "openai": { "display": ["5h", "week"] },
+    "openai": { "plan": ["plus"], "display": ["5h", "week"] },
     "go": { "display": ["5h", "week", "month"] }
   },
   "protonManager": {
@@ -231,7 +231,7 @@ host-specific Proton paths before enabling Proton Manager.
 
 Inside a monitor entry, you can override `mode`, `topMediaMode`, `mediaPosition`, `edgeSpacing`,
 `hoverToggleEnabled`, `modules`, `workspaceDisplay`, `launchers`,
-`mouseBattery`, `quota`, and `backgrounds`. **`dns`, `vpn`, and `protonManager` path settings are global only.**
+`mouseBattery`, `quota`, and `backgrounds`. **`quota.openai.plan`, `dns`, `vpn`, and `protonManager` path settings are global only.**
 
 Example: DP-1 uses bottom music and both OpenAI periods; HDMI-A-1 uses top music
 and Go monthly usage. Other monitors inherit global settings. Modules must be enabled.
@@ -369,6 +369,7 @@ color/alpha with `backgrounds.tooltips`; the default remains unchanged.
 | `launchers[].leftCommand` / `rightCommand` | Program plus arguments for each click, e.g. `["qt6ct"]`. Omitted or `[]` does nothing. No shell expansion. |
 | `mouseBattery.name` | Name displayed in the mouse tooltip. Default: `WLMouse Beast X`; does not change device detection. |
 | `quota.providers` | Ordered providers to show: `openai`, `go`, or both. Default: `["openai"]`. Provider chips are separated by a slim divider. |
+| `quota.openai.plan` | Global ordered OpenAI plans: `["plus"]` (default), `["business"]`, or both. See [quota setup](docs/setup.md#quota) for switching and reload behavior. |
 | `quota.openai.display` | Ordered OpenAI tiers: `5h`, `week`. Default: `["week"]`. |
 | `quota.go.display` | Ordered Go tiers: `5h`, `week`, `month`. Default: `["5h", "week", "month"]`. |
 | `dns.providers` | DNS choices in addition to built-in Auto. Defaults to `[]` (Auto only). Entries have a unique `id`, `label`, and `ipv4`/`ipv6` address lists. Optional `tls: true` requires `IP#TLS-hostname` entries and enables strict DoT without plaintext fallback. Invalid entries are hidden with a configuration warning. |

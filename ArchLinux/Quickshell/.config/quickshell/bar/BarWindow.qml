@@ -28,8 +28,6 @@ PanelWindow { // qmllint disable uncreatable-type
     readonly property var batteryService: root.shared.batteryService
     readonly property var mouseBatteryService: root.shared.mouseBatteryService
     readonly property var djiMicBatteryService: root.shared.djiMicBatteryService
-    readonly property var openAiQuotaService: root.shared.openAiQuotaService
-    readonly property var goQuotaService: root.shared.goQuotaService
     readonly property var mprisService: root.shared.mprisService
     readonly property var bluetoothService: root.shared.bluetoothService
     readonly property var weatherService: root.shared.weatherService
@@ -412,22 +410,14 @@ PanelWindow { // qmllint disable uncreatable-type
 
             Widgets.Quota {
                 visible: root.modules.quota
-                providers: root.configuration.quota.providers
-                displays: ({
-                        openai: root.configuration.quota.openai.display,
-                        go: root.configuration.quota.go.display
-                    })
-                services: ({
-                        openai: root.openAiQuotaService,
-                        go: root.goQuotaService
-                    })
+                quota: root.configuration.quota
+                services: root.shared.quotaServices
                 theme: root.theme
                 currentDate: root.shared.clock?.date ?? new Date()
+                onOpenAiPlanSwitchRequested: root.shared.switchOpenAiQuotaPlan()
                 onRefreshRequested: force => {
-                    if (root.openAiQuotaService)
-                        root.openAiQuotaService.refresh(force);
-                    if (root.goQuotaService)
-                        root.goQuotaService.refresh(force);
+                    for (const id of root.configuration.quota.providers)
+                        root.shared.quotaServices[id]?.refresh(force);
                 }
                 // qmllint disable Quick.layout-positioning
                 transform: Translate {

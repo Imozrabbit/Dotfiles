@@ -10,44 +10,18 @@ Rectangle {
     id: root
 
     required property Core.Theme theme
-    required property var providers
+    required property var quota
     required property var services
-    required property var displays
     required property date currentDate
     signal refreshRequested(bool force)
+    signal openAiPlanSwitchRequested
     property bool tooltipVisible: false
+    readonly property string openAiPlanLabel: (root.services.openai?.plan ?? root.quota.openai?.plan?.[0]) === "business" ? "ChatGPT Business" : "ChatGPT Plus"
 
     implicitWidth: content.implicitWidth + 16
     implicitHeight: content.implicitHeight + 4
     radius: root.theme.radiusMedium
     color: root.theme.quotaBg
-
-    function providerLabel(id) {
-        return id === "go" ? "Go" : "OpenAI";
-    }
-
-    function providerEntries() {
-        const entries = [];
-        for (const id of root.providers) {
-            const service = root.services?.[id] ?? null;
-            entries.push({
-                id: id,
-                label: root.providerLabel(id),
-                snapshot: service?.snapshot ?? null,
-                available: service?.available ?? false,
-                error: service?.error ?? "No quota reading available",
-                display: root.displays?.[id] ?? [],
-                separator: false
-            });
-        }
-        for (let index = 0; index < entries.length; index++)
-            entries[index].separator = index < entries.length - 1;
-        return entries;
-    }
-
-    function providerText(entry) {
-        return Usage.displayText(entry.display, entry.snapshot, entry.available);
-    }
 
     function windowText(window) {
         const left = Usage.remaining(window);
@@ -56,76 +30,56 @@ Rectangle {
         return Math.round(left) + "% remaining · resets in " + Usage.countdown(window.resetAt, root.currentDate.getTime());
     }
 
-    function providerRows(entry, prefix) {
+    function providerRows(id, prefix) {
+        const service = root.services[id];
+        const snapshot = service?.snapshot;
+        const current = service?.available ? snapshot : null;
         const rows = [];
-        if (entry.available && entry.snapshot) {
+        if (current) {
             rows.push({
                 label: prefix + "5-hour",
-                value: root.windowText(entry.snapshot.fiveHour)
-            });
-            rows.push({
+                value: root.windowText(current.fiveHour)
+            }, {
                 label: prefix + "Weekly",
-                value: root.windowText(entry.snapshot.weekly)
+                value: root.windowText(current.weekly)
             });
-            if (entry.snapshot.monthly)
+            if (current.monthly)
                 rows.push({
                     label: prefix + "Monthly",
-                    value: root.windowText(entry.snapshot.monthly)
+                    value: root.windowText(current.monthly)
                 });
+        }
+        if (id === "openai" || current)
             rows.push({
                 label: prefix + "Plan",
-                value: entry.snapshot.plan
+                value: id === "openai" ? root.openAiPlanLabel : current.plan
             });
-            rows.push({
-                label: prefix + "Status",
-                value: entry.snapshot.limitReached ? "Limit reached" : entry.snapshot.allowed ? "Usage allowed" : "Usage not allowed"
-            });
-        } else {
-            rows.push({
-                label: prefix + "Status",
-                value: entry.error
-            });
-        }
-        if (entry.id === "openai") {
-            const available = entry.available && entry.snapshot;
-            const credits = available ? entry.snapshot.creditBalance : null;
-            const banked = available ? entry.snapshot.bankedResets : null;
+        rows.push({
+            label: prefix + "Status",
+            value: current ? (current.limitReached ? "Limit reached" : current.allowed ? "Usage allowed" : "Usage not allowed") : service?.error ?? "No quota reading available"
+        });
+        if (id === "openai")
             rows.push({
                 label: prefix + "Credits",
-                value: String(credits ?? "Unavailable")
-            });
-            rows.push({
+                value: String(current?.creditBalance ?? "Unavailable")
+            }, {
                 label: prefix + "Banked resets",
-                dotCount: banked,
-                value: Usage.bankedResetsText(banked)
+                dotCount: current?.bankedResets ?? null,
+                value: "Unavailable"
             });
-        }
         rows.push({
             label: prefix + "Updated",
-            value: entry.snapshot ? Qt.formatDateTime(new Date(entry.snapshot.fetchedAt), "hh:mm:ss") : "Never"
+            value: snapshot ? Qt.formatDateTime(new Date(snapshot.fetchedAt), "hh:mm:ss") : "Never"
         });
         return rows;
     }
 
     function tooltipRows() {
-        const entries = root.providerEntries();
-        if (!entries.length)
-            return [
-                {
-                    label: "Status",
-                    value: "No quota providers configured"
-                }
-            ];
-        const prefix = entries.length > 1;
+        const providers = root.quota.providers;
         const rows = [];
-        for (const entry of entries)
-            rows.push(...root.providerRows(entry, prefix ? entry.label + " " : ""));
+        for (const id of providers)
+            rows.push(...root.providerRows(id, providers.length > 1 ? (id === "go" ? "Go " : "OpenAI ") : ""));
         return rows;
-    }
-
-    function headingText() {
-        const entries = root.providerEntries();
-        return entries.length === 1 ? (entries[0].id === "go" ? "OpenCode Go Usage" : "OpenAI Codex Usage") : "Quota";
     }
 
     onVisibleChanged: {
@@ -141,21 +95,24 @@ Rectangle {
         spacing: 0
 
         Repeater {
-            model: root.providerEntries()
+            model: root.quota.providers
             delegate: RowLayout {
-                required property var modelData
+                id: chip
+                required property string modelData
+                required property int index
+                readonly property var service: root.services[chip.modelData]
                 spacing: 0
 
                 Text {
-                    text: root.providerText(parent.modelData)
-                    color: parent.modelData.available ? root.theme.quotaColor : root.theme.whiteMutedColor
+                    text: Usage.displayText(root.quota[chip.modelData].display, chip.service?.snapshot, chip.service?.available)
+                    color: chip.service?.available ? root.theme.quotaColor : root.theme.whiteMutedColor
                     font.family: root.theme.fontFamily
                     font.pixelSize: root.theme.systemUsageFontSize
                     font.bold: true
                 }
 
                 Rectangle {
-                    visible: parent.modelData.separator
+                    visible: chip.index + 1 < root.quota.providers.length
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
                     Layout.preferredWidth: 1
@@ -163,6 +120,12 @@ Rectangle {
                     Layout.alignment: Qt.AlignVCenter
                     color: root.theme.volumeSliderTrackColor
                     opacity: 0.55
+                }
+
+                TapHandler {
+                    enabled: chip.modelData === "openai" && root.quota.openai?.plan?.length > 1
+                    acceptedButtons: Qt.RightButton
+                    onTapped: root.openAiPlanSwitchRequested()
                 }
             }
         }
@@ -197,7 +160,7 @@ Rectangle {
     SystemStatTooltip {
         visible: root.tooltipVisible
         anchorItem: root
-        heading: root.headingText()
+        heading: root.quota.providers.length === 1 ? (root.quota.providers[0] === "go" ? "OpenCode Go Usage" : root.openAiPlanLabel + " · Codex Usage") : "Quota"
         rows: root.tooltipVisible ? root.tooltipRows() : []
         theme: root.theme
     }

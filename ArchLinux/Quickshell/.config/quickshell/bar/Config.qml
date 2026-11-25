@@ -33,6 +33,7 @@ Scope {
             quota: {
                 providers: ["openai"],
                 openai: {
+                    plan: ["plus"],
                     display: ["week"]
                 },
                 go: {

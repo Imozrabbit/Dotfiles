@@ -29,14 +29,6 @@ function remaining(window) {
     return window ? Math.max(0, Math.min(100, 100 - window.usedPercent)) : null;
 }
 
-function bankedResetsText(count) {
-    if (!Number.isSafeInteger(count) || count < 0)
-        return "Unavailable";
-    const filled = Math.min(count, 5);
-    return Array(filled).fill("●").concat(Array(5 - filled).fill("○")).join(" ")
-        + (count > 5 ? " +" + (count - 5) : "");
-}
-
 const tiers = {
     "5h": ["fiveHour", "󰔛"],
     week: ["weekly", "󰨳"],
@@ -44,11 +36,7 @@ const tiers = {
 };
 
 function displayText(display, snapshot, available) {
-    const configured = Array.isArray(display) ? display.filter(tier => tiers[tier]) : [];
-    const selected = configured.length ? configured : ["5h", "week", "month"].filter(tier => snapshot && snapshot[tiers[tier][0]]);
-    if (!selected.length)
-        return "N/A";
-    return selected.map(tier => {
+    return display.map(tier => {
         const [name, icon] = tiers[tier];
         const left = available && snapshot ? remaining(snapshot[name]) : null;
         return icon + " " + (left === null ? "N/A" : Math.round(left) + "%");

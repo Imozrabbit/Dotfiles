@@ -14,7 +14,6 @@ import time
 from contextlib import ExitStack
 
 METHODS = {"auto", "manual", "dhcp"}
-DEFAULT_PROVIDERS = []
 
 
 class DnsError(Exception):
@@ -134,8 +133,7 @@ def nmcli(*args):
     return result.stdout
 
 
-def read_profile(uuid, providers=None):
-    providers = DEFAULT_PROVIDERS if providers is None else providers
+def read_profile(uuid, providers=()):
     if not isinstance(uuid, str) or not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", uuid):
         raise DnsError("Invalid connection UUID")
     fields = "connection.type,ipv4.method,ipv4.ignore-auto-dns,ipv4.dns,ipv6.method,ipv6.ignore-auto-dns,ipv6.dns,connection.dns-over-tls"
@@ -193,8 +191,7 @@ def require_resolved():
         raise DnsError("Strict DoT requires NetworkManager's systemd-resolved DNS backend")
 
 
-def save_profile(uuid, policy, providers=None, home_ssids=()):
-    providers = DEFAULT_PROVIDERS if providers is None else providers
+def save_profile(uuid, policy, providers=(), home_ssids=()):
     provider = next((entry for entry in providers if entry["id"] == policy), None)
     if policy != "automatic" and provider is None:
         raise DnsError("Unsupported DNS choice")
@@ -240,7 +237,7 @@ def main():
         # Config is passed as one argv item, never interpolated into shell commands.
         args = sys.argv[1:]
         config = json.loads(args.pop()) if args and args[-1].startswith("{") else {}
-        providers, warnings = validate_providers(config.get("providers", DEFAULT_PROVIDERS))
+        providers, warnings = validate_providers(config.get("providers", []))
         homes = config.get("homeSsids", [])
         if not isinstance(homes, list) or not all(isinstance(item, str) and len(item) <= 32 for item in homes):
             raise DnsError("Invalid home network configuration")

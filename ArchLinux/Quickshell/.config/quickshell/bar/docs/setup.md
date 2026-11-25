@@ -55,24 +55,88 @@ before relying on it while recording.
 
 ## Quota
 
-OpenAI uses the ChatGPT login already stored by OpenCode. OpenCode Go uses a
-usage-only API key file. Enable `modules.quota`; OpenCode need not stay running.
-Click the chip to refresh.
+OpenAI uses local ChatGPT workspace credentials; OpenCode Go uses a usage-only API
+key file. Enable `modules.quota`. Neither a Codex installation nor an OpenCode
+login is needed for OpenAI. Left-click the quota box to refresh the providers
+shown on that output.
 
 ```json
 "quota": {
   "providers": ["openai", "go"],
-  "openai": { "display": ["5h", "week"] },
+  "openai": { "plan": ["plus"], "display": ["5h", "week"] },
   "go": { "display": ["5h", "week", "month"] }
 }
 ```
 
-`providers` controls left-to-right chip order. Each provider's `display` controls
-its tier order. OpenAI supports `5h` and `week`; Go also supports `month`.
+`providers` controls left-to-right chip order. Each provider's `display` selects
+which tiers appear on the chip and their order. Hover details still list all
+available quota windows. OpenAI supports `5h` and `week`; Go also supports `month`.
+Set `openai.plan` globally in `bar-local.json` to an ordered list: `["plus"]`
+(default) or `["business"]` selects a fixed plan. Use `["plus", "business"]`
+or the reverse to enable right-click switching on the OpenAI chip. Switching
+follows the configured order, is shared across outputs, and never rewrites
+`bar-local.json`. The first valid plan is selected at startup. Live reload keeps
+a manually selected plan if it remains in the list; otherwise it selects the
+first. Restart selects the first again. Unknown and duplicate entries are
+dropped; an empty or invalid list falls back to `["plus"]`. Legacy strings
+`"plus"` and `"business"` still select fixed plans. Provider and display
+settings can vary per output. The tooltip identifies the selected plan even
+when usage is unavailable.
 Providers are separated by a slim divider; tiers within one provider use the
 existing dot separator. Omitted or invalid values fall back to the defaults.
 Refresh runs every five minutes and on click; failures stay independent per
 provider.
+
+### OpenAI credentials
+
+Create the Git-ignored `bar/api/openai.json` as an owner-only file in an
+owner-writable-only directory:
+
+```sh
+install -d -m 700 ~/.config/quickshell/bar/api
+touch ~/.config/quickshell/bar/api/openai.json
+chmod 600 ~/.config/quickshell/bar/api/openai.json
+```
+
+Edit it privately, replacing placeholders for the plans you use:
+
+```json
+{
+  "plus": {
+    "accountId": "PLUS_ACCOUNT_ID",
+    "accessToken": "PLUS_ACCESS_TOKEN",
+    "sessionCookies": { "__Secure-next-auth.session-token": "PLUS_SESSION_COOKIE" }
+  },
+  "business": {
+    "accountId": "BUSINESS_ACCOUNT_ID",
+    "accessToken": "BUSINESS_ACCESS_TOKEN",
+    "sessionCookies": { "__Secure-next-auth.session-token": "BUSINESS_SESSION_COOKIE" }
+  }
+}
+```
+
+In Firefox developer tools, use Storage → Cookies for `chatgpt.com` to find the
+session cookie. Include exactly `__Secure-next-auth.session-token` or all its
+numbered chunks starting at `.0`; optional `_account` is the only other allowed
+cookie. Use the `accessToken` from `/api/auth/session`, or the Bearer token from
+the WHAM usage request's Raw Headers, and the matching workspace account ID from
+that request's `ChatGPT-Account-Id` header. Match each entry to its workspace.
+`sessionCookies` is optional: manually supplied `accessToken` works without it,
+but must be replaced manually when expired or rejected.
+
+Session cookies are sensitive browser session credentials. Keep them out of Git,
+logs, client copies and backups. They can expire, rotate or be rejected; replace
+them manually if rejected. With cookies, a missing or expired token, or an HTTP
+401 from usage, triggers a request to `https://chatgpt.com/api/auth/session` using
+only those cookies. The collector verifies the workspace identity and atomically
+updates the selected entry's token and any rotated cookie chunks. Usage requests
+go only to `https://chatgpt.com/backend-api/wham/usage` with the access token and
+workspace ID. No inference is called. This unofficial interface may change.
+
+From `bar/`, try `python3 scripts/openai_usage.py plus` (or `business`); this
+command can renew credentials.
+
+### OpenCode Go key
 
 Place the Go key at `bar/api/go-usage.key`, owner-only:
 
@@ -95,11 +159,8 @@ not euros. Go has no credits or banked-reset fields. Five circles summarize Open
 banked resets: `● ● ● ● ● +2` means seven. The bar never redeems resets or fetches
 individual expirations.
 
-The OpenAI collector reads existing credentials locally, without refreshing or
-editing them, and only calls `https://chatgpt.com/backend-api/wham/usage`. The Go
-collector only calls `https://opencode.ai/inference/go/v1/usage`. Neither calls
-inference or prints tokens/account details. Renew expired OpenAI logins in
-OpenCode. This unofficial OpenAI endpoint may change.
+The Go collector only calls `https://opencode.ai/inference/go/v1/usage`, not
+inference. Neither collector prints tokens or account details.
 
 ## Battery charge limits
 
@@ -114,13 +175,12 @@ These are local data, not files to distribute with `bar/`:
 | File | Purpose |
 | --- | --- |
 | `$XDG_CONFIG_HOME/quickshell/bar-local.json` (default `~/.config/quickshell/bar-local.json`) | Per-machine settings. |
+| `bar/api/openai.json` | Private OpenAI workspace credentials; never publish or copy to clients. |
 | `bar/api/go-usage.key` | Private OpenCode Go usage key; never publish or copy to clients. |
 | `~/.local/state/quickshell/weather.json` | Saved weather locations/cache. |
 | `~/.cache/quickshell/wifi_status.json` | Wi-Fi status cache. |
-| `$XDG_DATA_HOME/opencode/opencode.db` (default `~/.local/share/opencode/opencode.db`) | Existing credentials, opened read-only; legacy `opencode/auth.json` is a fallback. |
 
-Do not copy or commit runtime/authentication data. Ambiguous active credentials
-are rejected; an expired selected v2 login does not fall back to an old JSON login.
+Do not copy or commit runtime/authentication data.
 
 ## Troubleshooting
 
@@ -133,6 +193,7 @@ are rejected; an expired selected v2 login does not fall back to an old JSON log
   `amdgpu`, and battery/AC data comes from `/sys/class/power_supply`.
 - **Peripheral `N/A`:** check connection, permissions and the setup above. A sleeping
   mouse is not necessarily disconnected.
-- **Quota `N/A`:** renew login in OpenCode and check the reported error/last update.
+- **Quota `N/A`:** check the reported error/last update and selected plan. Update
+  expired or rejected OpenAI credentials in `bar/api/openai.json`.
 - **Proton blocked:** close gaming processes and read the reason; never bypass safety checks.
 - **Narrow-screen overlap:** hide modules or reduce per-output spacing; layout order is fixed.
