@@ -3,7 +3,7 @@
     "shell": "zsh",
     "default_agent": "plan",
     "share": "disabled",
-    "username": "Big Z"
+    "username": "Big Z",
     "update": "notify",
     "experimental": {
         "todo": true,
@@ -19,11 +19,14 @@
         }
     },
     "agents": {
+        "compaction": {
+            "model": "openai/gpt-6-luna#high"
+        },
         "general": {
             "disabled": true
         },
         "explore": {
-            "model": "openai/gpt-6.1-terra#low",
+            "model": "openai/gpt-6-luna#medium",
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -34,8 +37,14 @@
             "permissions": [
                 { "action": "edit", "resource": "tmp/*", "effect": "allow" },
                 { "action": "edit", "resource": "/tmp/*", "effect": "allow" },
+                { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" },
                 { "action": "shell", "resource": "cd *", "effect": "allow" },
-                { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" }
+                // Documentation restrictions
+                { "action": "edit", "resource": "*.md", "effect": "deny" },
+                { "action": "edit", "resource": "*.mdx", "effect": "deny" },
+                { "action": "edit", "resource": "*.rst", "effect": "deny" },
+                { "action": "edit", "resource": "docs/*", "effect": "deny" },
+                { "action": "edit", "resource": "*/docs/*", "effect": "deny" }
             ]
         },
         "plan": {
@@ -47,7 +56,7 @@
             ]
         },
         "doc-writer": {
-            "model": "openai/gpt-6.1-terra#high",
+            "model": "openai/gpt-6.1-terra#medium",
             "permissions": [
                 { "action": "subagent", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "explore", "effect": "allow" }
@@ -84,21 +93,24 @@
         { "action": "read", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
         { "action": "read", "resource": "~/.ssh/passwords/*", "effect": "deny" },
         { "action": "read", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.local/share/gnupg/*", "effect": "deny" },
         { "action": "read", "resource": "~/.local/share/opencode/auth.json", "effect": "deny" },
         { "action": "read", "resource": ".ssh/ed25519/*", "effect": "deny" },
         { "action": "read", "resource": ".ssh/passwords/*", "effect": "deny" },
         { "action": "read", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": "gnupg/*", "effect": "deny" },
         { "action": "read", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
 
         { "action": "edit", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.ssh/passwords/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": "~/.local/share/gnupg/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.local/share/opencode/opencode.db*", "effect": "deny" },
         { "action": "edit", "resource": ".ssh/ed25519/*", "effect": "deny" },
         { "action": "edit", "resource": ".ssh/passwords/*", "effect": "deny" },
         { "action": "edit", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": "gnupg/*", "effect": "deny" },
         { "action": "edit", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
-
 
         { "action": "grep", "resource": "*", "effect": "allow" },
 
