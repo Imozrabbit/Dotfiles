@@ -25,6 +25,18 @@ Rules:
 - Prefer evidence from the actual system, source code, documentation, logs, or observed behavior over assumptions.
 - Do not force first-principles analysis onto simple factual or mechanical tasks.
 
+# Documentation delegation
+
+- All creation, modification, and maintenance of project documentation
+  must be delegated to the `doc-writer` subagent.
+- No other agent should directly modify documentation files.
+- After implementation and verification, delegate any necessary
+  documentation updates to `doc-writer`.
+- Provide the subagent with relevant implementation details,
+  affected files, and documentation requirements.
+- Do not delegate if no documentation changes are necessary.
+- These restrictions do not apply to `doc-writer` itself.
+
 # Command output
 
 Command output here is condensed to save tokens, keeping every signal and
