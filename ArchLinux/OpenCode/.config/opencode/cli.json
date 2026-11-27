@@ -28,7 +28,8 @@
         "source": "working",
         "wrap": "word",
         "single": true,
-        "tree": true
+        "tree": true,
+        "view": "auto"
     },
     "session": {
         "sidebar": "hide",
@@ -48,7 +49,7 @@
         "blinking": true
     },
     "tabs": {
-        "mode": "auto",
+        "mode": "on",
         "scope": "global",
         "layout": "vertical",
         "indicators": "status"

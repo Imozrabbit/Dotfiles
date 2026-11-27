@@ -7,7 +7,7 @@
     "update": "notify",
     "experimental": {
         "todo": true,
-        "subagent_depth": 2
+        "subagent_depth": 3
     },
     "commands": {
         "review": {
@@ -19,11 +19,14 @@
         }
     },
     "agents": {
+        "compaction": {
+            "model": "openai/gpt-6-luna#high"
+        },
         "general": {
             "disabled": true
         },
         "explore": {
-            "model": "opencode-go/deepseek-v4.1-flash#max",
+            "model": "openai/gpt-6-luna#high",
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -34,8 +37,17 @@
             "permissions": [
                 { "action": "edit", "resource": "tmp/*", "effect": "allow" },
                 { "action": "edit", "resource": "/tmp/*", "effect": "allow" },
+                { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" },
                 { "action": "shell", "resource": "cd *", "effect": "allow" },
-                { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" }
+                // Documentation restrictions
+                { "action": "edit", "resource": "*.md", "effect": "deny" },
+                { "action": "edit", "resource": "*.mdx", "effect": "deny" },
+                { "action": "edit", "resource": "*.rst", "effect": "deny" },
+                { "action": "edit", "resource": "docs/*", "effect": "deny" },
+                { "action": "edit", "resource": "*/docs/*", "effect": "deny" },
+                // Subagent wiring
+                { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+                { "action": "subagent", "resource": "obsidian-notes", "effect": "allow" }
             ]
         },
         "plan": {
@@ -43,7 +55,7 @@
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "doc-writer", "effect": "deny" },
-                { "action": "subagent", "resource": "security-auditor", "effect": "deny" }
+                { "action": "subagent", "resource": "obsidian-notes", "effect": "allow" }
             ]
         },
         "doc-writer": {
@@ -51,6 +63,17 @@
             "permissions": [
                 { "action": "subagent", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "explore", "effect": "allow" }
+            ]
+        },
+        "obsidian-notes": {
+            "model": "openai/gpt-6.1-terra#high",
+            "permissions": [
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "explore", "effect": "allow" },
+                { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "edit", "resource": "*.md", "effect": "allow" },
+                { "action": "edit", "resource": "*.mdx", "effect": "allow" }
             ]
         },
         "security-auditor": {
@@ -84,21 +107,24 @@
         { "action": "read", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
         { "action": "read", "resource": "~/.ssh/passwords/*", "effect": "deny" },
         { "action": "read", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": "~/.local/share/gnupg/*", "effect": "deny" },
         { "action": "read", "resource": "~/.local/share/opencode/auth.json", "effect": "deny" },
         { "action": "read", "resource": ".ssh/ed25519/*", "effect": "deny" },
         { "action": "read", "resource": ".ssh/passwords/*", "effect": "deny" },
         { "action": "read", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "read", "resource": "gnupg/*", "effect": "deny" },
         { "action": "read", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
 
         { "action": "edit", "resource": "~/.ssh/ed25519/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.ssh/passwords/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": "~/.local/share/gnupg/*", "effect": "deny" },
         { "action": "edit", "resource": "~/.local/share/opencode/opencode.db*", "effect": "deny" },
         { "action": "edit", "resource": ".ssh/ed25519/*", "effect": "deny" },
         { "action": "edit", "resource": ".ssh/passwords/*", "effect": "deny" },
         { "action": "edit", "resource": ".gnupg/*", "effect": "deny" },
+        { "action": "edit", "resource": "gnupg/*", "effect": "deny" },
         { "action": "edit", "resource": ".local/share/opencode/auth.json", "effect": "deny" },
-
 
         { "action": "grep", "resource": "*", "effect": "allow" },
 
@@ -115,8 +141,6 @@
         { "action": "shell", "resource": "rg *--search-zip*", "effect": "ask" },
         { "action": "shell", "resource": "rg *-z*", "effect": "ask" },
 
-
-        { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
         { "action": "subagent", "resource": "explore", "effect": "allow" },
 
         { "action": "skill", "resource": "*", "effect": "allow" },

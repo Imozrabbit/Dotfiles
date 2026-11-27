@@ -18,7 +18,31 @@
     "sessionTokens": "tree"
   },
   "providers": {
-    "off": []
+    "off": [
+      "cursor",
+      "openrouter",
+      "anthropic-api",
+      "copilot",
+      "anthropic",
+      "commandcode",
+      "alibaba-coding-plan",
+      "alibaba-token-plan",
+      "google-gemini-cli",
+      "google-agy",
+      "zai",
+      "zhipu",
+      "minimax-coding-plan",
+      "minimax-china-coding-plan",
+      "kimi-code-plan-global",
+      "kimi-code-plan-cn",
+      "deepseek",
+      "xai",
+      "xiaomi",
+      "ollama-cloud",
+      "opencode",
+      "opencode-go",
+      "custom"
+    ]
   },
   "statusLine": {
     "show": false
