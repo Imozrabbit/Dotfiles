@@ -28,8 +28,8 @@ if hl.plugin.hyprglass then
 
 	local layer_default = {
 		"quickshell-command-center",
-		"quickshell-command-center-media-copy",
 		"quickshell-command-center-toast",
+		"quickshell-command-center-media-copy",
 	}
 
 	local layer_plus = {
