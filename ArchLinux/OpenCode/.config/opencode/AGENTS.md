@@ -36,6 +36,9 @@ Rules:
 
 # Obsidian notes
 
+- Vault: `/home/Zrabbit/Documents/Zrabbit`
+- Session `ses_e4745f864ffe20TvobXvqpWJBe`: `03 - HomeLab`
+
 - Access the vault or invoke `obsidian-notes` only on a clear request to use the Obsidian subagent; exact name optional.
 - Restrict vault searches, reads, and edits to the session's mapped folder after symlink resolution; `obsidian-notes` uses the parent mapping. Ask about missing, invalid, or conflicting scope before access, and before expanding scope.
 - Optional read-only `Reference` child bullets use folder-relative paths and belong only to their session, even when sessions share a folder.
