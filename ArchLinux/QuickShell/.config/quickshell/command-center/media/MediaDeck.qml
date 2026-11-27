@@ -8,11 +8,21 @@ Item {
 
     property var players: []
     property var sourceNames: ({})
+    property var fontSizes: null
+    property var titleFont: null
+    property var artistFont: null
+    property var turntableSecondsPerRotation: null
+    property var turntableBaseTintStrength: null
+    property string turntableDeckSvg: ""
     property var spectrumLevels: []
     property var themeColors: Theme.colors
     property bool active: true
     property bool desktopCopyActive: false
     property var displayedPlayers: [null]
+    readonly property var orderedPlayers: {
+        const isMpd = player => player?.desktopEntry === "mpd-mpris";
+        return root.players.filter(isMpd).concat(root.players.filter(player => !isMpd(player)));
+    }
     property alias currentIndex: view.currentIndex
     readonly property var currentPlayer: displayedPlayers[currentIndex] || null
     // SwipeView can omit its initial currentItemChanged while Repeater fills it.
@@ -29,12 +39,13 @@ Item {
     function synchronizePlayers(): void {
         const selected = root.currentPlayer;
         const previousIndex = view.currentIndex;
-        root.displayedPlayers = root.players.length ? root.players.slice() : [null];
-        const selectedIndex = root.players.indexOf(selected);
+        const players = root.orderedPlayers;
+        root.displayedPlayers = players.length ? players : [null];
+        const selectedIndex = players.indexOf(selected);
         view.currentIndex = selectedIndex >= 0 ? selectedIndex : Math.max(0, Math.min(previousIndex, root.displayedPlayers.length - 1));
     }
 
-    onPlayersChanged: root.synchronizePlayers()
+    onOrderedPlayersChanged: root.synchronizePlayers()
 
     Keys.onPressed: event => {
         if (event.modifiers & Qt.ControlModifier && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
@@ -60,6 +71,14 @@ Item {
                 objectName: index === 0 ? "mediaCard" : "mediaCard" + index
                 player: modelData
                 sourceNames: root.sourceNames
+                fontSizes: root.fontSizes
+                titleFont: root.titleFont
+                artistFont: root.artistFont
+                turntableSecondsPerRotation: root.turntableSecondsPerRotation
+                turntableBaseTintStrength: root.turntableBaseTintStrength
+                turntableDeckSvg: root.turntableDeckSvg
+                // Size artwork without waiting for SwipeView to resize the page.
+                compactWidth: Math.max(0, root.width - view.leftPadding - view.rightPadding)
                 themeColors: root.themeColors
                 spectrumLevels: active && root.visible ? root.spectrumLevels : []
                 active: root.active && SwipeView.isCurrentItem

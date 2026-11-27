@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import "../media/mpris" as Media
@@ -28,7 +29,7 @@ PanelWindow { // qmllint disable uncreatable-type
     property var notificationController: null
     property var notificationWindows: []
     readonly property var historyController: root.notificationController ?? legacyHistory.item
-    readonly property var focusWindows: [root, desktopSurface, toastSurface].concat(root.notificationWindows)
+    readonly property var focusWindows: [root, toastSurface].concat(root.notificationWindows)
     property bool surfaceVisible: windowState.shown
     readonly property ShellScreen displayScreen: root.screen
     readonly property bool mediaSectionEnabled: root.settings.sections.some(section => section.id === "media" && section.enabled)
@@ -54,7 +55,11 @@ PanelWindow { // qmllint disable uncreatable-type
         reloadableId: "command-center-window"
         property bool shown: false
         property string screenName: ""
-        onLoaded: root.restoreScreen()
+        property size desktopMediaSize: Qt.size(0, 0)
+        onLoaded: {
+            root.restoreScreen();
+            desktopCopy.rememberedSize = desktopMediaSize;
+        }
     }
 
     HyprlandFocusGrab {
@@ -183,31 +188,51 @@ PanelWindow { // qmllint disable uncreatable-type
 
     Media.Service {
         id: mediaControl
+        playPauseCooldownMs: root.settings.media.playPauseCooldown_ms
         enabled: root.mediaSectionEnabled || desktopCopy.visible
-        activePlayers: [root.panelMediaActive ? panel.currentMediaPlayer : null, desktopCopy.visible ? desktopCopy.player : null]
+        panelPlayer: root.panelMediaActive ? panel.currentMediaPlayer : null
+        desktopPlayer: desktopCopy.visible ? desktopCopy.player : null
+    }
+
+    FileView {
+        id: deckFile
+        path: Qt.resolvedUrl("../assets/turntable/deck.svg").toString()
+        printErrors: false
     }
 
     Desktop.Controller {
         id: desktopCopy
         players: mediaControl.players
         screens: Quickshell.screens
-        requestedWidth: panel.mediaCardWidth
+        // A recreated layer surface has no configured width until the compositor responds.
+        requestedWidth: Math.min(root.settings.panel.width, desktopCopy.screen?.width ?? root.settings.panel.width) - root.settings.padding.left - root.settings.padding.right
         cardHeight: desktopSurface.cardHeight
+        lyricSpace: desktopSurface.lyricSpace
+        onRememberedSizeChanged: windowState.desktopMediaSize = rememberedSize
     }
 
     Desktop.Surface {
         id: desktopSurface
         controller: desktopCopy
         themeColors: panel.themeColors
-        sourceNames: root.settings.media.sourceNames
+        backgroundOpacity: root.settings.media.floatingBackgroundOpacity
+        backgroundBrightnessLimit: root.settings.media.floating_backgroundBrightnessLimit
+        volumeTintStrength: root.settings.media.floating_volumeTintStrength
+        fontSizes: root.settings.media.fontSizes
+        titleFont: root.settings.media.titleFont
+        artistFont: root.settings.media.artistFont
+        lyricsFont: root.settings.media.lyricsFont
+        lyricsLineSpacing: root.settings.media.lyricsLineSpacing
+        turntableSecondsPerRotation: root.settings.media.turntable_secondsPerRotation
+        turntableBaseTintStrength: root.settings.media.turntable_baseTintStrength
+        turntableDeckSvg: deckFile.text()
         spectrumLevels: cavaSpectrum.levels
+        cavaTintStrength: root.settings.media.floating_cavaTintStrength
         onActionRequested: (player, action) => mediaControl.perform(player, action)
         onSeekRequested: (player, trackKey, ratio) => mediaControl.seek(player, trackKey, ratio)
-        onInteractionRequested: {
-            if (powerCommands.busy || networkCommands.busy)
-                return;
-            desktopSurface.focusContent();
-            root.focusSurface(desktopSurface);
+        onVolumeRequested: (player, ratio) => {
+            if (desktopCopy.visible && desktopCopy.player === player)
+                mediaControl.setVolume(player, ratio);
         }
     }
 
@@ -344,6 +369,12 @@ PanelWindow { // qmllint disable uncreatable-type
         mediaActive: root.panelMediaActive
         desktopCopyActive: desktopCopy.visible
         mediaSourceNames: root.settings.media.sourceNames
+        mediaFontSizes: root.settings.media.fontSizes
+        mediaTitleFont: root.settings.media.titleFont
+        mediaArtistFont: root.settings.media.artistFont
+        mediaTurntableSecondsPerRotation: root.settings.media.turntable_secondsPerRotation
+        mediaTurntableBaseTintStrength: root.settings.media.turntable_baseTintStrength
+        mediaTurntableDeckSvg: deckFile.text()
         spectrumLevels: cavaSpectrum.levels
         onActionRequested: action => root.executeAction(action)
         onDismissRequested: (entryId, revision) => {

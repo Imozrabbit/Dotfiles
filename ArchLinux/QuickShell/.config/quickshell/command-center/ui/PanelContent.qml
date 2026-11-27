@@ -46,10 +46,15 @@ Item {
     property bool mediaActive: true
     property bool desktopCopyActive: false
     property var mediaSourceNames: ({})
+    property var mediaFontSizes: null
+    property var mediaTitleFont: null
+    property var mediaArtistFont: null
+    property var mediaTurntableSecondsPerRotation: null
+    property var mediaTurntableBaseTintStrength: null
+    property string mediaTurntableDeckSvg: ""
     property var spectrumLevels: []
     readonly property bool mediaVisible: mediaSection.visible
     readonly property var currentMediaPlayer: media.currentPlayer
-    readonly property real mediaCardWidth: media.width
     property alias volume: sliderGrid.volume
     signal actionRequested(string action)
     signal dismissRequested(var entryId, var revision)
@@ -63,7 +68,7 @@ Item {
     signal notificationActionRequested(var entryId, string action, var revision)
     signal notificationReplyRequested(var entryId, string text, var revision)
 
-    readonly property real historyHeaderHeight: historyHeading.height + 8 + (historyErrorLabel.visible ? historyErrorLabel.implicitHeight + 8 : 0)
+    readonly property real historyHeaderHeight: historyHeading.height + (notificationsSection.options.headerSpacing ?? ConfigParser.defaultNotificationHeaderSpacing) + (historyErrorLabel.visible ? historyErrorLabel.implicitHeight + 8 : 0)
     readonly property real availableScrollHeight: Math.max(0, scroll.height - (notificationsSection.visible ? notificationsSection.options.spacingBefore + root.historyHeaderHeight : 0))
     readonly property real controlsHeight: powerHeader.height + (quickSection.visible ? quickSection.height : 0) + (mediaSection.visible ? mediaSection.height : 0) + (slidersSection.visible ? slidersSection.height : 0)
 
@@ -222,6 +227,12 @@ Item {
                     active: root.mediaActive
                     desktopCopyActive: root.desktopCopyActive
                     sourceNames: root.mediaSourceNames
+                    fontSizes: root.mediaFontSizes
+                    titleFont: root.mediaTitleFont
+                    artistFont: root.mediaArtistFont
+                    turntableSecondsPerRotation: root.mediaTurntableSecondsPerRotation
+                    turntableBaseTintStrength: root.mediaTurntableBaseTintStrength
+                    turntableDeckSvg: root.mediaTurntableDeckSvg
                     spectrumLevels: root.spectrumLevels
                     themeColors: root.themeColors
                     onActionRequested: (player, action) => root.mediaRequested(player, action)
@@ -257,14 +268,15 @@ Item {
                 objectName: "notificationsSection"
                 readonly property var options: root.sectionOptions("notifications")
                 width: body.width
-                height: visible ? options.spacingBefore + root.historyHeaderHeight + history.height : 0
+                height: visible ? options.spacingBefore + notificationContent.height : 0
                 visible: options.enabled && (root.entries.length > 0 || root.historyError !== "" || root.toastPreviewAvailable)
                 enabled: visible
 
-                Column {
+                Item {
+                    id: notificationContent
                     y: notificationsSection.options.spacingBefore
                     width: parent.width
-                    spacing: 8
+                    height: root.historyHeaderHeight + history.height
 
                     RowLayout {
                         id: historyHeading
@@ -335,6 +347,7 @@ Item {
                     Text {
                         id: historyErrorLabel
                         objectName: "notificationHistoryError"
+                        y: historyHeading.height + 8
                         width: parent.width
                         visible: text !== ""
                         text: root.historyError
@@ -348,6 +361,7 @@ Item {
                     HistoryView {
                         id: history
                         objectName: "notificationHistory"
+                        y: root.historyHeaderHeight
                         width: parent.width
                         height: visible ? Math.min(implicitHeight, Math.max(0, root.availableScrollHeight - Math.min(root.controlsHeight, root.availableScrollHeight / 2))) : 0
                         entries: root.entries

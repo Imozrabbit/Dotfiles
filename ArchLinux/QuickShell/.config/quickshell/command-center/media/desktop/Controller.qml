@@ -9,12 +9,17 @@ QtObject {
     property var screen: null
     property real requestedWidth: 268
     property real cardHeight: 150
+    property real lyricSpace: 0
+    // The temporary lyric footer is not part of the remembered size.
+    property size rememberedSize: Qt.size(0, 0)
     property real x: 0
     property real y: 16
-    readonly property real width: Number.isFinite(root.requestedWidth) ? Math.max(0, Math.min(root.requestedWidth, root.screen?.width ?? 0)) : 0
+    readonly property real minimumWidth: Number.isFinite(root.requestedWidth) ? Math.max(0, Math.min(root.requestedWidth, root.screen?.width ?? 0)) : 0
+    readonly property real width: Math.min(root.screen?.width ?? 0, Math.max(root.minimumWidth, root.rememberedSize.width))
+    readonly property real height: Math.min(root.screen?.height ?? 0, Math.max(root.cardHeight, root.rememberedSize.height + root.lyricSpace))
     readonly property real maximumX: Math.max(0, (root.screen?.width ?? 0) - root.width)
-    readonly property real maximumY: Math.max(0, (root.screen?.height ?? 0) - root.cardHeight)
-    readonly property bool visible: !!root.player && !!root.screen && root.width > 0 && Number.isFinite(root.screen.width) && Number.isFinite(root.screen.height) && Number.isFinite(root.cardHeight) && root.cardHeight > 0 && root.cardHeight <= root.screen.height && root.players.includes(root.player) && root.screens.includes(root.screen)
+    readonly property real maximumY: Math.max(0, (root.screen?.height ?? 0) - root.height)
+    readonly property bool visible: !!root.player && !!root.screen && root.minimumWidth > 0 && Number.isFinite(root.screen.width) && Number.isFinite(root.screen.height) && Number.isFinite(root.cardHeight) && root.cardHeight > 0 && root.cardHeight <= root.screen.height && root.players.includes(root.player) && root.screens.includes(root.screen)
 
     function remove(): void {
         root.player = null;
@@ -33,6 +38,14 @@ QtObject {
             return;
         root.x = Math.max(0, Math.min(root.maximumX, x));
         root.y = Math.max(0, Math.min(root.maximumY, y));
+    }
+
+    function resizeTo(width: real, height: real): void {
+        if (!root.visible || !Number.isFinite(width) || !Number.isFinite(height))
+            return;
+        // A width-only update must not save screen clipping as the body height.
+        const bodyHeight = height === root.height ? root.rememberedSize.height : Math.max(root.cardHeight, Math.min(height, root.screen.height - root.y)) - root.lyricSpace;
+        root.rememberedSize = Qt.size(Math.max(root.minimumWidth, Math.min(width, root.screen.width - root.x)), bodyHeight);
     }
 
     function toggle(player: var, screen: var): bool {

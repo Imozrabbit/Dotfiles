@@ -10,6 +10,7 @@ const colors = {
     sectionAlt: "#40171c1f",
     mediaSurface: "#661b2023",
     mediaSpectrum: "#88d0ec",
+    mediaLyricsBackground: "#38000000",
     contextMenuBackground: "#1b2023",
     notificationSurface: "#661b2023",
     toastBackground: "#8c161616",

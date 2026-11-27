@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="715" height="700" viewBox="0 0 715 700">
+  <title>Vinyl turntable deck</title>
+  <desc>Fixed turntable and grooved record with a circular cutout for the rotating label.</desc>
+  <!--
+    Adapted from https://github.com/LordAizen1/vinyl/tree/c1765a76409b7132b9f9332b6b754a650587d95d
+    Deck geometry and palette: src/index.html and src/styles.css.
+    Groove rings: src/main.js.
+
+    MIT License
+
+    Copyright (c) 2026 LordAizen1
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+  -->
+  <defs>
+    <linearGradient id="plateFinish" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#35383b" />
+      <stop offset=".012" stop-color="#1c1f23" />
+      <stop offset=".98" stop-color="#121417" />
+      <stop offset="1" stop-color="#0c0d0f" />
+    </linearGradient>
+    <pattern id="plateGrain" patternUnits="userSpaceOnUse" width="1" height="3.78">
+      <rect width="1" height="1.02" fill="#fff" opacity=".03" />
+      <rect y="1.02" width="1" height="1.02" fill="#000" opacity=".018" />
+    </pattern>
+    <radialGradient id="gVinyl" cx="46%" cy="42%" r="65%">
+      <stop offset="0" stop-color="#1a1b1e" />
+      <stop offset=".45" stop-color="#0e0f12" />
+      <stop offset=".78" stop-color="#08090b" />
+      <stop offset="1" stop-color="#040405" />
+    </radialGradient>
+    <radialGradient id="gSpin" cx="35%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#c3c8ce" />
+      <stop offset=".55" stop-color="#8f959c" />
+      <stop offset="1" stop-color="#5c6167" />
+    </radialGradient>
+    <linearGradient id="gSheen">
+      <stop offset="0" stop-color="#fff" stop-opacity=".13" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </linearGradient>
+    <filter id="fB16" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+    <filter id="fB8" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" />
+    </filter>
+    <clipPath id="cPlate">
+      <rect x=".6" y=".6" width="713.8" height="698.8" rx="37.8" />
+    </clipPath>
+    <clipPath id="cRec">
+      <circle cx="335" cy="345" r="303" />
+    </clipPath>
+    <mask id="labelCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="715" height="700">
+      <rect width="715" height="700" fill="#fff" />
+      <circle cx="335" cy="345" r="216.384" fill="#000" />
+    </mask>
+  </defs>
+
+  <g mask="url(#labelCutout)">
+    <g id="plate">
+      <rect x=".6" y=".6" width="713.8" height="698.8" rx="37.8" fill="url(#plateFinish)" />
+      <rect x=".6" y=".6" width="713.8" height="698.8" rx="37.8" fill="url(#plateGrain)"
+            stroke="#fff" stroke-opacity=".11" stroke-width="1.2" />
+      <g fill="#71767c" stroke="#000" stroke-opacity=".5">
+        <circle cx="60" cy="65" r="22" />
+        <circle cx="60" cy="635" r="22" />
+      </g>
+    </g>
+
+    <circle cx="345" cy="361" r="303" fill="#000" opacity=".32"
+            filter="url(#fB16)" clip-path="url(#cPlate)" />
+    <g id="vinylG">
+      <circle cx="335" cy="345" r="303" fill="url(#gVinyl)" />
+      <!-- The native widget generates these rings at startup. -->
+      <g id="grooves" fill="none" stroke="#000" stroke-width="1.05">
+        <circle cx="335" cy="345" r="126" opacity=".227" />
+        <circle cx="335" cy="345" r="127.7" opacity=".284" />
+        <circle cx="335" cy="345" r="129.4" opacity=".261" />
+        <circle cx="335" cy="345" r="131.1" opacity=".209" />
+        <circle cx="335" cy="345" r="132.8" opacity=".187" />
+        <circle cx="335" cy="345" r="134.5" opacity=".189" />
+        <circle cx="335" cy="345" r="136.2" opacity=".26" />
+        <circle cx="335" cy="345" r="137.9" opacity=".256" />
+        <circle cx="335" cy="345" r="139.6" opacity=".271" />
+        <circle cx="335" cy="345" r="141.3" opacity=".209" />
+        <circle cx="335" cy="345" r="143" opacity=".197" />
+        <circle cx="335" cy="345" r="144.7" opacity=".227" />
+        <circle cx="335" cy="345" r="146.4" opacity=".239" />
+        <circle cx="335" cy="345" r="148.1" opacity=".273" />
+        <circle cx="335" cy="345" r="149.8" opacity=".226" />
+        <circle cx="335" cy="345" r="151.5" opacity=".207" />
+        <circle cx="335" cy="345" r="153.2" opacity=".187" />
+        <circle cx="335" cy="345" r="154.9" opacity=".262" />
+        <circle cx="335" cy="345" r="156.6" opacity=".263" />
+        <circle cx="335" cy="345" r="158.3" opacity=".235" />
+        <circle cx="335" cy="345" r="160" opacity=".228" />
+        <circle cx="335" cy="345" r="161.7" opacity=".153" />
+        <circle cx="335" cy="345" r="163.4" opacity=".226" />
+        <circle cx="335" cy="345" r="165.1" opacity=".243" />
+        <circle cx="335" cy="345" r="166.8" opacity=".283" />
+        <circle cx="335" cy="345" r="168.5" opacity=".242" />
+        <circle cx="335" cy="345" r="170.2" opacity=".227" />
+        <circle cx="335" cy="345" r="171.9" opacity=".185" />
+        <circle cx="335" cy="345" r="173.6" opacity=".213" />
+        <circle cx="335" cy="345" r="175.3" opacity=".27" />
+        <circle cx="335" cy="345" r="177" opacity=".247" />
+        <circle cx="335" cy="345" r="178.7" opacity=".245" />
+        <circle cx="335" cy="345" r="180.4" opacity=".173" />
+        <circle cx="335" cy="345" r="182.1" opacity=".225" />
+        <circle cx="335" cy="345" r="183.8" opacity=".246" />
+        <circle cx="335" cy="345" r="185.5" opacity=".242" />
+        <circle cx="335" cy="345" r="187.2" opacity=".257" />
+        <circle cx="335" cy="345" r="188.9" opacity=".196" />
+        <circle cx="335" cy="345" r="190.6" opacity=".183" />
+        <circle cx="335" cy="345" r="192.3" opacity=".213" />
+        <circle cx="335" cy="345" r="194" opacity=".275" />
+        <circle cx="335" cy="345" r="195.7" opacity=".259" />
+        <circle cx="335" cy="345" r="197.4" opacity=".262" />
+        <circle cx="335" cy="345" r="199.1" opacity=".193" />
+        <circle cx="335" cy="345" r="200.8" opacity=".173" />
+        <circle cx="335" cy="345" r="202.5" opacity=".248" />
+        <circle cx="335" cy="345" r="204.2" opacity=".25" />
+        <circle cx="335" cy="345" r="205.9" opacity=".271" />
+        <circle cx="335" cy="345" r="207.6" opacity=".214" />
+        <circle cx="335" cy="345" r="209.3" opacity=".19" />
+        <circle cx="335" cy="345" r="211" opacity=".212" />
+        <circle cx="335" cy="345" r="212.7" opacity=".229" />
+        <circle cx="335" cy="345" r="214.4" opacity=".269" />
+        <circle cx="335" cy="345" r="216.1" opacity=".228" />
+        <circle cx="335" cy="345" r="217.8" opacity=".213" />
+        <circle cx="335" cy="345" r="219.5" opacity=".171" />
+        <circle cx="335" cy="345" r="221.2" opacity=".249" />
+        <circle cx="335" cy="345" r="222.9" opacity=".256" />
+        <circle cx="335" cy="345" r="224.6" opacity=".284" />
+        <circle cx="335" cy="345" r="226.3" opacity=".232" />
+        <circle cx="335" cy="345" r="228" opacity=".16" />
+        <circle cx="335" cy="345" r="229.7" opacity=".211" />
+        <circle cx="335" cy="345" r="231.4" opacity=".232" />
+        <circle cx="335" cy="345" r="233.1" opacity=".278" />
+        <circle cx="335" cy="345" r="234.8" opacity=".243" />
+        <circle cx="335" cy="345" r="236.5" opacity=".232" />
+        <circle cx="335" cy="345" r="238.2" opacity=".169" />
+        <circle cx="335" cy="345" r="239.9" opacity=".199" />
+        <circle cx="335" cy="345" r="241.6" opacity=".261" />
+        <circle cx="335" cy="345" r="243.3" opacity=".245" />
+        <circle cx="335" cy="345" r="245" opacity=".249" />
+        <circle cx="335" cy="345" r="246.7" opacity=".179" />
+        <circle cx="335" cy="345" r="248.4" opacity=".209" />
+        <circle cx="335" cy="345" r="250.1" opacity=".234" />
+        <circle cx="335" cy="345" r="251.8" opacity=".286" />
+        <circle cx="335" cy="345" r="253.5" opacity=".257" />
+        <circle cx="335" cy="345" r="255.2" opacity=".2" />
+        <circle cx="335" cy="345" r="256.9" opacity=".176" />
+        <circle cx="335" cy="345" r="258.6" opacity=".198" />
+        <circle cx="335" cy="345" r="260.3" opacity=".265" />
+        <circle cx="335" cy="345" r="262" opacity=".255" />
+        <circle cx="335" cy="345" r="263.7" opacity=".264" />
+        <circle cx="335" cy="345" r="265.4" opacity=".199" />
+        <circle cx="335" cy="345" r="267.1" opacity=".207" />
+        <circle cx="335" cy="345" r="268.8" opacity=".235" />
+        <circle cx="335" cy="345" r="270.5" opacity=".242" />
+        <circle cx="335" cy="345" r="272.2" opacity=".27" />
+        <circle cx="335" cy="345" r="273.9" opacity=".218" />
+        <circle cx="335" cy="345" r="275.6" opacity=".196" />
+        <circle cx="335" cy="345" r="277.3" opacity=".197" />
+        <circle cx="335" cy="345" r="279" opacity=".268" />
+        <circle cx="335" cy="345" r="280.7" opacity=".264" />
+        <circle cx="335" cy="345" r="282.4" opacity=".229" />
+        <circle cx="335" cy="345" r="284.1" opacity=".218" />
+        <circle cx="335" cy="345" r="285.8" opacity=".155" />
+        <circle cx="335" cy="345" r="287.5" opacity=".235" />
+        <circle cx="335" cy="345" r="289.2" opacity=".247" />
+        <circle cx="335" cy="345" r="290.9" opacity=".281" />
+        <circle cx="335" cy="345" r="292.6" opacity=".235" />
+        <circle cx="335" cy="345" r="294.3" opacity=".216" />
+        <circle cx="335" cy="345" r="296" opacity=".196" />
+        <g stroke="#fff" stroke-opacity=".045" stroke-width="2.6">
+          <circle cx="335" cy="345" r="152" />
+          <circle cx="335" cy="345" r="180" />
+          <circle cx="335" cy="345" r="208" />
+          <circle cx="335" cy="345" r="236" />
+          <circle cx="335" cy="345" r="262" />
+          <circle cx="335" cy="345" r="286" />
+          <circle cx="335" cy="345" r="298.5" stroke-width="3" />
+        </g>
+      </g>
+      <circle cx="335" cy="345" r="217.384" fill="none" stroke="#0b0c0e" stroke-width="3.4" />
+      <circle cx="335" cy="345" r="219.984" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1.6" />
+
+      <g clip-path="url(#cRec)" opacity=".55" fill="url(#gSheen)">
+        <path d="M335 345 L95 105 A339 339 0 0 1 260 22 Z" filter="url(#fB8)" />
+        <path d="M335 345 L575 585 A339 339 0 0 1 410 668 Z" filter="url(#fB8)" opacity=".7" />
+      </g>
+      <circle cx="335" cy="345" r="301.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.7" />
+    </g>
+  </g>
+
+  <g id="spindle">
+    <circle cx="335" cy="345" r="14" fill="url(#gSpin)" stroke="#000" stroke-opacity=".35" />
+    <circle cx="335" cy="345" r="5.4" fill="#6a6d71" />
+    <circle cx="331.6" cy="341.4" r="1.8" fill="#fff" opacity=".85" />
+  </g>
+</svg>

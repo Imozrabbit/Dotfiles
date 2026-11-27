@@ -7,10 +7,13 @@ Canvas {
 
     property var progress: 0
     property color waveColor: Theme.colors.tileActive
+    property color waveOutlineColor: "transparent"
     property color trackColor: Theme.colors.sliderTrack
     property bool playing: false
     property real phase: 0
     property bool seekable: false
+    property bool decorativeWave: false
+    property bool keyboardEnabled: true
     property var seekPlayer: null
     property var trackKey: null
     property bool seeking: false
@@ -18,17 +21,17 @@ Canvas {
     property real previewProgress: 0
     signal seekRequested(real ratio)
     readonly property real boundedProgress: seeking ? previewProgress : typeof progress === "number" && Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0
-    readonly property real filledWidth: Math.max(0, width) * boundedProgress
-    readonly property bool split: boundedProgress > 0 && boundedProgress < 1
+    readonly property real filledWidth: Math.max(0, width) * (decorativeWave ? 1 : boundedProgress)
+    readonly property bool split: !decorativeWave && boundedProgress > 0 && boundedProgress < 1
     readonly property real playedEndX: split ? Math.max(0, filledWidth - 5) : filledWidth
     readonly property real remainingStartX: split ? Math.min(Math.max(0, width), filledWidth + 5) : filledWidth
 
     implicitHeight: 26
     enabled: seekable
-    activeFocusOnTab: true
-    Accessible.role: seekable ? Accessible.Slider : Accessible.ProgressBar
-    Accessible.name: "Playback position"
-    Accessible.description: Math.round(boundedProgress * 100) + "%" + (seekable ? "; Left/Right seeks5%, Home/End seeks start/end" : "; seeking unavailable")
+    activeFocusOnTab: root.seekable && root.keyboardEnabled
+    Accessible.role: decorativeWave ? Accessible.StaticText : seekable ? Accessible.Slider : Accessible.ProgressBar
+    Accessible.name: decorativeWave ? "Seeking unavailable" : "Playback position"
+    Accessible.description: decorativeWave ? "Decorative playback wave" : Math.round(boundedProgress * 100) + "%" + (!seekable ? "; seeking unavailable" : root.keyboardEnabled ? "; Left/Right seeks 5%, Home/End seeks start/end" : "; click or drag to seek")
     Accessible.onIncreaseAction: root.requestSeek(root.boundedProgress + 0.05)
     Accessible.onDecreaseAction: root.requestSeek(root.boundedProgress - 0.05)
 
@@ -43,6 +46,17 @@ Canvas {
         }
     }
 
+    function fillWave(ctx: var): void {
+        ctx.fillStyle = root.waveColor;
+        ctx.fill();
+        if (root.waveOutlineColor.a > 0) {
+            ctx.strokeStyle = root.waveOutlineColor;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    }
+
+    Keys.enabled: root.keyboardEnabled
     Keys.onPressed: event => {
         root.pointerFocused = false;
         if (event.key === Qt.Key_Escape && root.seeking) {
@@ -90,6 +104,7 @@ Canvas {
     onPlayedEndXChanged: requestPaint()
     onPhaseChanged: requestPaint()
     onWaveColorChanged: requestPaint()
+    onWaveOutlineColorChanged: requestPaint()
     onWidthChanged: {
         root.cancelSeek();
         requestPaint();
@@ -108,8 +123,10 @@ Canvas {
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         onPressed: mouse => {
-            root.pointerFocused = true;
-            root.forceActiveFocus(Qt.MouseFocusReason);
+            if (root.keyboardEnabled) {
+                root.pointerFocused = true;
+                root.forceActiveFocus(Qt.MouseFocusReason);
+            }
             root.previewProgress = Math.max(0, Math.min(1, mouse.x / root.width));
             root.seeking = true;
         }
@@ -130,7 +147,7 @@ Canvas {
         radius: 3
         border.width: 1
         border.color: root.waveColor
-        visible: root.activeFocus && root.seekable && !root.pointerFocused
+        visible: root.keyboardEnabled && root.activeFocus && root.seekable && !root.pointerFocused
     }
 
     NumberAnimation on phase {
@@ -164,8 +181,7 @@ Canvas {
         if (w < radius * 2) {
             ctx.beginPath();
             ctx.arc(w / 2, centerY, w / 2, 0, Math.PI * 2);
-            ctx.fillStyle = root.waveColor;
-            ctx.fill();
+            root.fillWave(ctx);
             return;
         }
         const endCenterX = w - radius;
@@ -194,7 +210,6 @@ Canvas {
         }
         ctx.arc(endCenterX, centerY, radius, -Math.PI / 2, Math.PI / 2);
         ctx.closePath();
-        ctx.fillStyle = root.waveColor;
-        ctx.fill();
+        root.fillWave(ctx);
     }
 }

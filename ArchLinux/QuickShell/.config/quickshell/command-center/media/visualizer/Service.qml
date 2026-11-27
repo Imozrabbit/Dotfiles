@@ -11,9 +11,15 @@ Scope {
     property string outputName: ""
     property var levels: []
     readonly property bool running: cava.running
-    readonly property string cacheDirectory: Quickshell.cachePath("media-visualizer")
-    readonly property string configPath: root.cacheDirectory + "/config"
-    readonly property string desiredConfig: root.enabled ? Protocol.configuration(root.outputName) || "" : ""
+    readonly property string configHome: {
+        const xdgConfigHome = Quickshell.env("XDG_CONFIG_HOME") ?? "";
+        const home = Quickshell.env("HOME") ?? "";
+        if (xdgConfigHome.startsWith("/"))
+            return xdgConfigHome;
+        return home.startsWith("/") ? home + "/.config" : "";
+    }
+    readonly property string configPath: root.configHome ? root.configHome + "/cava/quickshell/" + Quickshell.shellId + "/config" : ""
+    readonly property string desiredConfig: root.enabled && root.configPath ? Protocol.configuration(root.outputName) || "" : ""
 
     property string savedConfig: ""
     property string pendingConfig: ""
@@ -42,7 +48,7 @@ Scope {
         cava.exec({
             command: ["cava", "-p", root.configPath],
             environment: {
-                XDG_CONFIG_HOME: root.cacheDirectory
+                XDG_CONFIG_HOME: root.configHome
             }
         });
     }

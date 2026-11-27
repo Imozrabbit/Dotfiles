@@ -7,7 +7,21 @@ Canvas {
 
     property var levels: []
     property var themeColors: Theme.colors
+    property color artworkTint: "transparent"
     property real radius: 0
+    property real compactWidth: width
+    readonly property real referenceWidth: compactWidth > 0 ? Math.min(width, compactWidth) : width
+    // Bound paint work even when a very narrow card is enlarged across a wide screen.
+    readonly property int columnLimit: 320
+    readonly property int columnCount: referenceWidth > 0 ? Math.min(columnLimit, Math.floor(width / referenceWidth * 20)) : 0
+    readonly property real columnPitch: Math.max(referenceWidth / 20, width / columnLimit)
+    readonly property color themeColor: root.themeColors.mediaSpectrum
+    readonly property color spectrumColor: root.artworkTint.a > 0 ? Qt.alpha(root.artworkTint, root.themeColor.a) : root.themeColor
+    readonly property real hueOffset: Math.random()
+    // Step around the hue wheel so neighbors differ without flickering between frames.
+    readonly property var peakColors: Array.from({
+        length: root.columnCount
+    }, (_, column) => Qt.hsla((root.hueOffset + column * 0.381966) % 1, 0.78, 0.65, root.themeColor.a))
     readonly property bool valid: {
         if (!root.levels || root.levels.length !== 16)
             return false;
@@ -24,9 +38,10 @@ Canvas {
 
     onLevelsChanged: if (visible)
         requestPaint()
-    onThemeColorsChanged: if (visible)
+    onSpectrumColorChanged: if (visible)
         requestPaint()
     onRadiusChanged: requestPaint()
+    onCompactWidthChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onAvailableChanged: if (available)
@@ -44,21 +59,33 @@ Canvas {
         ctx.beginPath();
         ctx.roundedRect(0, 0, width, height, r, r);
         ctx.clip();
+
+        const rows = Math.max(1, Math.min(24, Math.floor(height / 8)));
+        const columns = root.columnCount;
+        const cellWidth = root.columnPitch;
+        const cellHeight = height / rows;
+        const gapX = Math.min(3, cellWidth / 4);
+        const gapY = Math.min(2, cellHeight / 4);
+        const blockWidth = cellWidth - gapX;
+        const blockHeight = cellHeight - gapY;
+        const left = (width - columns * cellWidth + gapX) / 2;
+        const lastBand = root.levels.length - 1;
         ctx.beginPath();
-        ctx.moveTo(0, height);
-        ctx.lineTo(0, height * (1 - root.levels[0]));
-        for (let index = 0; index < 15; ++index) {
-            const x = index * width / 15;
-            const y = height * (1 - root.levels[index]);
-            const nextY = height * (1 - root.levels[index + 1]);
-            // Midpoint quadratics round peaks without overshooting sample bounds.
-            ctx.quadraticCurveTo(x, y, (index + 0.5) * width / 15, (y + nextY) / 2);
+        for (let column = 0; column < columns; ++column) {
+            // Resample the existing CAVA feed rather than restarting it on resize.
+            const band = column * lastBand / (columns - 1);
+            const index = Math.floor(band);
+            const level = root.levels[index] + (root.levels[Math.min(lastBand, index + 1)] - root.levels[index]) * (band - index);
+            const blocks = Math.round(level * rows);
+            if (blocks === 0)
+                continue;
+            const x = left + column * cellWidth;
+            for (let row = 1; row < blocks; ++row)
+                ctx.rect(x, height - row * cellHeight + gapY, blockWidth, blockHeight);
+            ctx.fillStyle = root.peakColors[column];
+            ctx.fillRect(x, height - blocks * cellHeight + gapY, blockWidth, blockHeight);
         }
-        const lastY = height * (1 - root.levels[15]);
-        ctx.quadraticCurveTo(width, lastY, width, lastY);
-        ctx.lineTo(width, height);
-        ctx.closePath();
-        ctx.fillStyle = root.themeColors.mediaSpectrum;
+        ctx.fillStyle = root.spectrumColor;
         ctx.fill();
         ctx.restore();
     }

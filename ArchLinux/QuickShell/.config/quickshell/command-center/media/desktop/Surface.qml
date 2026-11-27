@@ -9,12 +9,24 @@ PanelWindow { // qmllint disable uncreatable-type
 
     required property Controller controller
     property var themeColors: Theme.colors
-    property var sourceNames: ({})
+    property var backgroundOpacity: null
+    property var backgroundBrightnessLimit: null
+    property var volumeTintStrength: null
+    property var fontSizes: null
+    property var titleFont: null
+    property var artistFont: null
+    property var lyricsFont: null
+    property var lyricsLineSpacing: null
+    property var turntableSecondsPerRotation: null
+    property var turntableBaseTintStrength: null
+    property string turntableDeckSvg: ""
     property var spectrumLevels: []
+    property var cavaTintStrength: null
     readonly property real cardHeight: content.implicitHeight
+    readonly property real lyricSpace: content.lyricSpace
     signal actionRequested(var player, string action)
     signal seekRequested(var player, var trackKey, real ratio)
-    signal interactionRequested
+    signal volumeRequested(var player, real ratio)
 
     visible: root.controller.visible
     screen: root.controller.screen
@@ -25,10 +37,10 @@ PanelWindow { // qmllint disable uncreatable-type
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     surfaceFormat.opaque: false
-    focusable: visible
+    focusable: false
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-command-center-media-copy"
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: contentMask
 
     Region {
@@ -36,8 +48,9 @@ PanelWindow { // qmllint disable uncreatable-type
         item: content
     }
 
-    function focusContent(): void {
-        content.focusCard();
+    LyricsFile {
+        id: lyricsFile
+        trackUrl: content.lyricsTrackUrl
     }
 
     Content {
@@ -45,15 +58,31 @@ PanelWindow { // qmllint disable uncreatable-type
         x: root.controller.x
         y: root.controller.y
         width: root.controller.width
+        height: root.controller.height
+        compactWidth: root.controller.minimumWidth
+        availableHeight: root.controller.screen?.height ?? 0
         active: root.controller.visible
         player: root.controller.player
         themeColors: root.themeColors
-        sourceNames: root.sourceNames
+        backgroundOpacity: root.backgroundOpacity
+        backgroundBrightnessLimit: root.backgroundBrightnessLimit
+        volumeTintStrength: root.volumeTintStrength
+        fontSizes: root.fontSizes
+        titleFont: root.titleFont
+        artistFont: root.artistFont
+        lyricsFont: root.lyricsFont
+        lyricsLineSpacing: root.lyricsLineSpacing
+        turntableSecondsPerRotation: root.turntableSecondsPerRotation
+        turntableBaseTintStrength: root.turntableBaseTintStrength
+        turntableDeckSvg: root.turntableDeckSvg
         spectrumLevels: root.spectrumLevels
+        cavaTintStrength: root.cavaTintStrength
+        lyricLines: lyricsFile.lines
         onMoveRequested: (x, y) => root.controller.moveTo(x, y)
+        onResizeRequested: (width, height) => root.controller.resizeTo(width, height)
         onActionRequested: (player, action) => root.actionRequested(player, action)
         onSeekRequested: (player, trackKey, ratio) => root.seekRequested(player, trackKey, ratio)
+        onVolumeRequested: (player, ratio) => root.volumeRequested(player, ratio)
         onRemoveRequested: root.controller.remove()
-        onFocusRequested: root.interactionRequested()
     }
 }

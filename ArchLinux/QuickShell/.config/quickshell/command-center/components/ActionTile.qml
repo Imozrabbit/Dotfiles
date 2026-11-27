@@ -10,6 +10,7 @@ Button {
     property bool highlightChecked: true
     property var themeColors: Theme.colors
     property color iconColor: root.checked ? root.themeColors.onActive : root.themeColors.text
+    property color iconOutlineColor: "transparent"
     property color fillColor: root.themeColors.tile
     property color hoverColor: root.themeColors.tileHover
     property color lineColor: root.themeColors.tileBorder
@@ -23,6 +24,8 @@ Button {
     contentItem: Text {
         text: root.glyph
         color: root.enabled ? root.iconColor : Qt.darker(root.iconColor, 1.5)
+        style: root.iconOutlineColor.a > 0 ? Text.Outline : Text.Normal
+        styleColor: root.iconOutlineColor
         font.family: Theme.iconFont
         font.pixelSize: 18
         font.weight: Font.DemiBold

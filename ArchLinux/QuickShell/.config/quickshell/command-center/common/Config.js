@@ -6,19 +6,93 @@ function tooltipText(value, fallback) {
     return typeof value === "string" ? value.slice(0, 512).replace(/[\x00-\x1f\x7f]/g, " ") : fallback;
 }
 
+function defaultMediaFontSizes() {
+    return { title: 14, artist: 13, lyrics: 14 };
+}
+
+const defaultMediaFontFamily = "Atkinson Hyperlegible Next";
+
+function defaultLyricsFont() {
+    return { family: defaultMediaFontFamily, weight: 700 };
+}
+
+const defaultTurntableSecondsPerRotation = 3.955;
+const defaultTurntableBaseTintStrength = 0.10;
+const defaultFloatingBackgroundBrightnessLimit = 0.25;
+const defaultFloatingVolumeTintStrength = 0.2;
+const defaultFloatingCavaTintStrength = 0.2;
+const defaultLyricsLineSpacing = 4;
+const defaultNotificationHeaderSpacing = 8;
+
+const fontWeightNames = {
+    thin: 100,
+    extralight: 200,
+    light: 300,
+    normal: 400,
+    regular: 400,
+    medium: 500,
+    semibold: 600,
+    demibold: 600,
+    bold: 700,
+    extrabold: 800,
+    black: 900
+};
+
+function mediaFontWeight(value, fallback) {
+    if (Number.isSafeInteger(value) && value >= 1 && value <= 1000)
+        return value;
+    if (typeof value === "string") {
+        const weight = fontWeightNames[value.trim().toLowerCase()];
+        if (typeof weight === "number")
+            return weight;
+    }
+    return fallback;
+}
+
+function resolveFontFamily(requested, available, fallback) {
+    const families = available && typeof available.length === "number" ? available : [];
+    const find = name => {
+        const wanted = typeof name === "string" ? name.trim().toLowerCase() : "";
+        if (wanted === "")
+            return "";
+        for (let index = 0; index < families.length; ++index) {
+            const family = families[index];
+            if (typeof family === "string" && family.toLowerCase() === wanted)
+                return family;
+        }
+        return "";
+    };
+    return find(requested) || find(fallback);
+}
+
 function resolveConfig(text, previous) {
     const settings = {
         panel: { width: 300, height: 900 },
         toast: { width: 350, height: 0 },
         background: { color: "#0f1416", opacity: 0.4 },
         colors: {},
-        media: { cavaEnabled: true, sourceNames: {} },
+        media: {
+            cavaEnabled: true,
+            playPauseCooldown_ms: 200,
+            turntable_secondsPerRotation: defaultTurntableSecondsPerRotation,
+            turntable_baseTintStrength: defaultTurntableBaseTintStrength,
+            floatingBackgroundOpacity: null,
+            floating_backgroundBrightnessLimit: defaultFloatingBackgroundBrightnessLimit,
+            floating_volumeTintStrength: defaultFloatingVolumeTintStrength,
+            floating_cavaTintStrength: defaultFloatingCavaTintStrength,
+            sourceNames: {},
+            fontSizes: defaultMediaFontSizes(),
+            titleFont: { family: defaultMediaFontFamily, weight: 700 },
+            artistFont: { family: defaultMediaFontFamily, weight: 400 },
+            lyricsFont: defaultLyricsFont(),
+            lyricsLineSpacing: defaultLyricsLineSpacing
+        },
         padding: { left: 16, right: 16 },
         sections: [
             { id: "quickActions", enabled: true, spacingBefore: 12 },
             { id: "media", enabled: true, spacingBefore: 6 },
             { id: "sliders", enabled: true, spacingBefore: 12 },
-            { id: "notifications", enabled: true, spacingBefore: 8 }
+            { id: "notifications", enabled: true, spacingBefore: 8, headerSpacing: defaultNotificationHeaderSpacing }
         ],
         quickActions: [],
         powerActions: [
@@ -78,6 +152,27 @@ function resolveConfig(text, previous) {
     }
     if (isObject(local.media) && typeof local.media.cavaEnabled === "boolean")
         settings.media.cavaEnabled = local.media.cavaEnabled;
+    const cooldown = local.media?.playPauseCooldown_ms;
+    if (Number.isInteger(cooldown) && cooldown >= 0 && cooldown <= 1000)
+        settings.media.playPauseCooldown_ms = cooldown;
+    const rotation = local.media?.turntable_secondsPerRotation;
+    if (Number.isFinite(rotation) && rotation >= 0.1 && rotation <= 60)
+        settings.media.turntable_secondsPerRotation = rotation;
+    const tintStrength = local.media?.turntable_baseTintStrength;
+    if (Number.isFinite(tintStrength) && tintStrength >= 0 && tintStrength <= 1)
+        settings.media.turntable_baseTintStrength = tintStrength;
+    const floatingOpacity = local.media?.floatingBackgroundOpacity;
+    if (Number.isFinite(floatingOpacity) && floatingOpacity >= 0 && floatingOpacity <= 1)
+        settings.media.floatingBackgroundOpacity = floatingOpacity;
+    const brightnessLimit = local.media?.floating_backgroundBrightnessLimit;
+    if (Number.isFinite(brightnessLimit) && brightnessLimit >= 0 && brightnessLimit <= 1)
+        settings.media.floating_backgroundBrightnessLimit = brightnessLimit;
+    const volumeTintStrength = local.media?.floating_volumeTintStrength;
+    if (Number.isFinite(volumeTintStrength) && volumeTintStrength >= 0 && volumeTintStrength <= 1)
+        settings.media.floating_volumeTintStrength = volumeTintStrength;
+    const cavaTintStrength = local.media?.floating_cavaTintStrength;
+    if (Number.isFinite(cavaTintStrength) && cavaTintStrength >= 0 && cavaTintStrength <= 1)
+        settings.media.floating_cavaTintStrength = cavaTintStrength;
     if (isObject(local.media) && isObject(local.media.sourceNames)) {
         const names = Object.create(null);
         for (const key of Object.keys(local.media.sourceNames)) {
@@ -89,6 +184,27 @@ function resolveConfig(text, previous) {
         }
         settings.media.sourceNames = names;
     }
+    const fontSizes = local.media?.fontSizes;
+    if (isObject(fontSizes)) {
+        for (const key of Object.keys(settings.media.fontSizes)) {
+            const size = fontSizes[key];
+            if (Number.isSafeInteger(size) && size >= 1 && size <= 32)
+                settings.media.fontSizes[key] = size;
+        }
+    }
+    for (const key of ["titleFont", "artistFont", "lyricsFont"]) {
+        const font = local.media?.[key];
+        if (!isObject(font))
+            continue;
+        const resolved = settings.media[key];
+        if (typeof font.family === "string" && font.family.trim() !== "" && font.family.trim().length <= 256
+            && !/[\x00-\x1f\x7f]/.test(font.family))
+            resolved.family = font.family.trim();
+        resolved.weight = mediaFontWeight(font.weight, resolved.weight);
+    }
+    const lyricsLineSpacing = local.media?.lyricsLineSpacing;
+    if (Number.isSafeInteger(lyricsLineSpacing) && lyricsLineSpacing >= 0)
+        settings.media.lyricsLineSpacing = lyricsLineSpacing;
     if (isObject(local.padding)) {
         const padding = Object.assign({}, settings.padding);
         for (const side of ["left", "right"]) {
@@ -194,11 +310,16 @@ function resolveConfig(text, previous) {
             const fallback = defaults.find(section => section.id === entry.id);
             if (!fallback || settings.sections.some(section => section.id === entry.id))
                 continue;
-            settings.sections.push({
+            const section = {
                 id: entry.id,
                 enabled: typeof entry.enabled === "boolean" ? entry.enabled : true,
                 spacingBefore: Number.isSafeInteger(entry.spacingBefore) && entry.spacingBefore >= 0 ? entry.spacingBefore : fallback.spacingBefore
-            });
+            };
+            if (entry.id === "notifications") {
+                const spacing = entry.headerSpacing;
+                section.headerSpacing = Number.isSafeInteger(spacing) && spacing >= 0 ? spacing : fallback.headerSpacing;
+            }
+            settings.sections.push(section);
         }
     }
     if (previous && JSON.stringify(settings.sections) === JSON.stringify(previous.sections))
