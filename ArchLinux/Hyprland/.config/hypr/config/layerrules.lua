@@ -47,7 +47,7 @@ hl.layer_rule({
 	match = { namespace = "quickshell-command-center-media-copy" },
 	blur = true,
 	ignore_alpha = 0.5,
-	animation = "fade",
+	animation = "slide",
 })
 
 -- Add blur for popup notifications
