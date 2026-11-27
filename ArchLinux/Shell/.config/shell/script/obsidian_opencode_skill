@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dest="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
+
+skill_options=(
+    'obsidian-markdown - Markdown notes'
+    'obsidian-bases - database-like views'
+    'json-canvas - visual boards'
+    'obsidian-cli - requires Obsidian CLI'
+    'obsidian-headless - requires Obsidian Headless'
+    'defuddle - requires Defuddle CLI'
+    'knap - requires Knap CLI'
+)
+
+selected=()
+available=()
+for option in "${skill_options[@]}"; do
+    skill="${option%% *}"
+    if test -d "$dest/$skill"; then
+        selected+=("$skill")
+    else
+        available+=("$option")
+    fi
+done
+
+if (( ${#available[@]} > 0 )); then
+    printf 'Available skills:\n'
+    for index in "${!available[@]}"; do
+        printf '  %d. %s\n' "$((index + 1))" "${available[index]}"
+    done
+else
+    printf 'All supported skills are already installed.\n'
+fi
+
+if (( ${#selected[@]} > 0 )); then
+    printf 'Enter additional skill numbers (space-separated), or press Enter to update installed skills: '
+else
+    printf 'Enter skill numbers (space-separated): '
+fi
+
+if ! IFS=$' \t' read -r -a choices; then
+    printf '\nNo selection read. Nothing changed.\n' >&2
+    exit 1
+fi
+
+additions=()
+for choice in "${choices[@]}"; do
+    if [[ $choice != [1-9] ]] || (( choice > ${#available[@]} )); then
+        printf 'Invalid skill number: %s. Nothing changed.\n' "$choice" >&2
+        exit 1
+    fi
+    option="${available[choice - 1]}"
+    additions[choice - 1]="${option%% *}"
+done
+selected+=("${additions[@]}")
+
+if (( ${#selected[@]} == 0 )); then
+    printf 'Select at least one skill. Nothing changed.\n' >&2
+    exit 1
+fi
+
+if [[ -L $dest || ( -e $dest && ! -d $dest ) ]]; then
+    printf 'Expected a real directory at %s\n' "$dest" >&2
+    exit 1
+fi
+
+upstream_dir="plugins/obsidian/skills"
+paths=()
+for skill in "${selected[@]}"; do
+    target="$dest/$skill"
+    if [[ -L $target || ( -e $target && ! -d $target ) ]]; then
+        printf 'Expected a real directory at %s\n' "$target" >&2
+        exit 1
+    fi
+    paths+=("$upstream_dir/$skill")
+done
+
+tmp=
+cleanup() {
+    local status=$?
+    trap '' HUP INT TERM
+    if [[ -n $tmp ]] && ! rm -rf -- "$tmp"; then
+        printf 'Could not remove temporary checkout: %s\n' "$tmp" >&2
+        (( status != 0 )) || status=1
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+tmp="$(mktemp -d /tmp/obsidian-opencode.XXXXXXXXXX)"
+repo="$tmp/repo"
+git clone --quiet --depth 1 --filter=blob:none --sparse \
+    https://github.com/obsidianmd/obsidian-skills.git "$repo"
+git -C "$repo" sparse-checkout set --cone -- "${paths[@]}"
+
+src="$repo/$upstream_dir"
+for skill in "${selected[@]}"; do
+    skill_file="$upstream_dir/$skill/SKILL.md"
+    if ! test -f "$repo/$skill_file" || ! test -s "$repo/$skill_file" ||
+        ! git -C "$repo" cat-file -e "HEAD:$skill_file"; then
+        printf 'Missing, empty, or untracked skill file: %s\n' "$skill_file" >&2
+        exit 1
+    fi
+    unexpected="$(find "$src/$skill" ! -type f ! -type d -print -quit)"
+    if [[ -n $unexpected ]]; then
+        printf 'Unexpected file type in skill: %s\n' "$unexpected" >&2
+        exit 1
+    fi
+done
+
+checkout_status="$(git -C "$repo" status --porcelain=v1 --untracked-files=all --ignored -- "${paths[@]}")"
+if [[ -n $checkout_status ]]; then
+    printf 'Downloaded skill files differ from the Git commit:\n%s\n' "$checkout_status" >&2
+    exit 1
+fi
+
+mkdir -p -- "$dest"
+exec {lock_fd}<"$dest"
+if ! flock -n "$lock_fd"; then
+    printf 'Could not lock %s; another update may be running.\n' "$dest" >&2
+    exit 1
+fi
+
+for skill in "${selected[@]}"; do
+    source_dir="$src/$skill"
+    target="$dest/$skill"
+    if test -d "$target"; then
+        if diff -qr --no-dereference -- "$source_dir" "$target" >/dev/null; then
+            printf 'Up to date: %s\n' "$skill"
+            continue
+        elif (( $? != 1 )); then
+            exit 1
+        fi
+        # Keep the directory so a retry can identify an incomplete update.
+        find "$target" -xdev -mindepth 1 -delete
+        action=Updated
+    else
+        mkdir -- "$target"
+        action=Installed
+    fi
+
+    cp -a -- "$source_dir/." "$target/"
+    diff -qr --no-dereference -- "$source_dir" "$target"
+    printf '%s: %s\n' "$action" "$skill"
+done
