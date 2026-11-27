@@ -7,7 +7,7 @@
     "update": "notify",
     "experimental": {
         "todo": true,
-        "subagent_depth": 2
+        "subagent_depth": 3
     },
     "commands": {
         "review": {
@@ -26,7 +26,7 @@
             "disabled": true
         },
         "explore": {
-            "model": "openai/gpt-6-luna#medium",
+            "model": "openai/gpt-6-luna#high",
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -45,6 +45,9 @@
                 { "action": "edit", "resource": "*.rst", "effect": "deny" },
                 { "action": "edit", "resource": "docs/*", "effect": "deny" },
                 { "action": "edit", "resource": "*/docs/*", "effect": "deny" }
+                // Subagent wiring
+                { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+                { "action": "subagent", "resource": "obsidian-notes", "effect": "allow" }
             ]
         },
         "plan": {
@@ -52,14 +55,25 @@
             "permissions": [
                 { "action": "edit", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "doc-writer", "effect": "deny" },
-                { "action": "subagent", "resource": "security-auditor", "effect": "deny" }
+                { "action": "subagent", "resource": "obsidian-notes", "effect": "allow" }
             ]
         },
         "doc-writer": {
-            "model": "openai/gpt-6.1-terra#medium",
+            "model": "openai/gpt-6.1-terra#high",
             "permissions": [
                 { "action": "subagent", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "explore", "effect": "allow" }
+            ]
+        },
+        "obsidian-notes": {
+            "model": "openai/gpt-6.1-terra#high",
+            "permissions": [
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "explore", "effect": "allow" },
+                { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "edit", "resource": "*.md", "effect": "allow" },
+                { "action": "edit", "resource": "*.mdx", "effect": "allow" }
             ]
         },
         "security-auditor": {
@@ -127,7 +141,6 @@
         { "action": "shell", "resource": "rg *--search-zip*", "effect": "ask" },
         { "action": "shell", "resource": "rg *-z*", "effect": "ask" },
 
-        { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
         { "action": "subagent", "resource": "explore", "effect": "allow" },
 
         { "action": "skill", "resource": "*", "effect": "allow" },

@@ -36,4 +36,4 @@ For each validated issue, report:
 
 Clearly distinguish confirmed vulnerabilities from speculative concerns.
 
-Do not modify files and do not invoke other subagents.
+Do not modify files and do not invoke other subagents, except the `explore` subagent
