@@ -112,6 +112,51 @@ printf "\033[1;36m%s\033[0m\n" "QuickShell's crash logs cleared"
 rm -fr /home/Zrabbit/.local/state/nvim/lsp.log
 printf "\033[1;36m%s\033[0m\n" "NeoVim LSP Log file deleted"
 
+# Prune stale Neovim undo files
+(
+    undo_state_home=${XDG_STATE_HOME:-}
+    if [[ "$undo_state_home" != /* ]]; then
+        [[ ${HOME:-} == /* ]] || exit 0
+        undo_state_home="$HOME/.local/state"
+    fi
+    undo_dir="$undo_state_home/nvim/undo"
+    [[ -d "$undo_dir" && ! -L "$undo_dir" && ! -L "$undo_state_home/nvim" ]] || exit 0
+    cd -P -- "$undo_dir" || exit 0
+    [[ -O . ]] || exit 0
+
+    neovim_process='nvim([.-].*)?|neovim'
+    if pgrep -u "$EUID" -x "$neovim_process" >/dev/null; then
+        printf '%s\n' 'Neovim is running; skipping undo cleanup'
+        exit 0
+    elif (( $? != 1 )); then # pgrep: 1 means no matching process
+        printf '%s\n' 'Cannot check Neovim processes; skipping undo cleanup' >&2
+        exit 0
+    fi
+
+    undo_cutoff=$((EPOCHSECONDS - 90 * 86400))
+    stale_undo=(-ignore_readdir_race -mindepth 1 -maxdepth 1 -type f -uid "$EUID" -name '%*'
+        ! -newermt "@$undo_cutoff")
+    if ! undo_match=$(find -P . "${stale_undo[@]}" -printf . -quit); then
+        printf '%s\n' 'Cannot scan Neovim undo files; skipping cleanup' >&2
+        exit 0
+    fi
+    [[ -n "$undo_match" ]] || exit 0
+    printf '\033[1;36mDelete saved Neovim undo history last written over 90 days ago? [y/N] ›\033[0m '
+    read -r choice_undo || exit 0
+    case "${choice_undo,,}" in
+        y|yes|o|oui) ;;
+        *) exit 0 ;;
+    esac
+
+    if pgrep -u "$EUID" -x "$neovim_process" >/dev/null || (( $? != 1 )); then
+        printf '%s\n' 'Neovim is running or could not be checked; skipping undo cleanup' >&2
+    elif find -P . "${stale_undo[@]}" -delete; then
+        printf '%s\n' 'Stale Neovim undo cleanup complete'
+    else
+        printf '%s\n' 'Could not remove all stale Neovim undo files' >&2
+    fi
+)
+
 # Clear Arduino CLI download staging cache
 arduino-cli cache clean
 printf "\033[1;36m%s\033[0m\n" "Arduino download staging cache cleared"
