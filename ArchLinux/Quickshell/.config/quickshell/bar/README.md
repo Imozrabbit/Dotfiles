@@ -1,37 +1,31 @@
 # Quickshell Bar
 
-A configurable multi-monitor bar for **Hyprland**, built with
-[Quickshell](https://quickshell.org/): workspaces, tray, media, network, system
-stats, device controls, calendar, and weather. Optional modules add Proton
-Manager, peripheral batteries, and OpenAI/OpenCode Go quota.
+A configurable multi-monitor bar for **Hyprland**, built with [Quickshell](https://quickshell.org/): workspaces, tray, media, network, system stats, device controls, calendar, and weather. Optional modules add Proton Manager, peripheral batteries, and OpenAI/OpenCode Go quota.
 
 ## Install and run
 
-Requires **Hyprland**, **Quickshell** (tested with 0.3.1), Qt 6 Quick Controls,
-Qt 6 Quick Layouts, and `Qt5Compat.GraphicalEffects`. Install **JetBrainsMono
+Requires **Hyprland**, **Quickshell** (tested with 0.3.1), Qt 6 Quick Controls, Qt 6 Quick Layouts, and `Qt5Compat.GraphicalEffects`. Install **JetBrainsMono
 Nerd Font Propo** and **Atkinson Hyperlegible Next** for icons and text.
+
 Audio controls need PipeWire and a session manager.
 
-Develop and test on the main machine; other machines use client copies.
-Copy published `bar/` to `~/.config/quickshell/bar/` (or
-`$XDG_CONFIG_HOME/quickshell/bar/`), including `docs/`. When copying the main
-checkout instead, omit Git-ignored files and `.gitignore`. Then run:
+Develop and test on the main machine; other machines use client copies. Copy published `bar/` to `~/.config/quickshell/bar/` (or
+`$XDG_CONFIG_HOME/quickshell/bar/`), including `docs/`. When copying the main checkout instead, omit Git-ignored files and `.gitignore`. Then run:
 
 ```sh
 qs -c bar -d
 ```
 
-Use `qs -c bar` without `-d` to see errors in your terminal. To start on login,
-add `exec-once = qs -c bar -d` to your Hyprland configuration.
+Use `qs -c bar` without `-d` to see errors in your terminal. To start on login, add `exec-once = qs -c bar -d` to your Hyprland configuration.
 
 <details>
 <summary>Download or update directly from GitHub</summary>
 
-Requires `curl` and GNU `tar`. **Client update replaces the entire installed
-`bar/`, including local edits. Do not run it over the main development checkout.**
+Requires `curl` and GNU `tar`. **Client update replaces the entire installed `bar/`, including local edits. Do not run it over the main development checkout.**
+
 Keep personal settings in sibling `bar-local.json`.
-Stop only the bar with `qs -c bar kill` before updating; skip this if it is not running.
-Do not stop other Quickshell configurations, especially a running lockscreen.
+
+Stop only the bar with `qs -c bar kill` before updating; skip this if it is not running. Do not stop other Quickshell configurations, especially a running lockscreen.
 
 ```sh
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
@@ -52,11 +46,7 @@ rm -rf "$stage" &&
 qs -c bar -d
 ```
 
-Host settings and saved weather/Wi-Fi data stay untouched. Documentation is
-included; tests, the private `api/` key file, editor files and generated
-artifacts are Git-ignored and not published. The update command preserves an
-existing `bar/api/` key locally before replacing the folder. Archive exclusions
-also cover older published revisions.
+Host settings and saved weather/Wi-Fi data stay untouched. Documentation is included; tests, the private `api/` key file, editor files and generated artifacts are Git-ignored and not published. The update command preserves an existing `bar/api/` key locally before replacing the folder. Archive exclusions also cover older published revisions.
 
 </details>
 
@@ -71,7 +61,7 @@ Install tools for features you use; missing tools leave those controls unavailab
 | Bluetooth | `bluetoothctl`; optional `ghostty` + `bluetui` for advanced controls |
 | Brightness | `brightnessctl` |
 | Input method | `fcitx5-remote` |
-| Notifications | Running `command-center` Quickshell config (`qs`) |
+| Notifications | Running `command-center` Quickshell config (`qs`) exposing `notifications.notificationStateSnapshot` and `notifications.requestNotificationState` |
 | Battery profiles | `powerprofilesctl` |
 | AMD GPU name | `lspci` |
 | Advanced Wi-Fi editor | `nm-connection-editor` |
@@ -81,19 +71,13 @@ Install tools for features you use; missing tools leave those controls unavailab
 
 ## Configuration
 
-Create `~/.config/quickshell/bar-local.json` beside the `bar/` folder,
-not inside it. If you use `XDG_CONFIG_HOME`, use `$XDG_CONFIG_HOME/quickshell/bar-local.json`.
+Create `~/.config/quickshell/bar-local.json` beside the `bar/` folder, not inside it. If you use `XDG_CONFIG_HOME`, use `$XDG_CONFIG_HOME/quickshell/bar-local.json`.
 
-**Only include settings you want to change.** Missing settings use defaults.
-Saving valid JSON applies changes immediately, without restarting. Invalid
-fields are ignored; broken JSON keeps the last working configuration.
-Save `{}` to reset to defaults.
+**Only include settings you want to change.** Missing settings use defaults. Saving valid JSON applies changes immediately, without restarting. Invalid fields are ignored; broken JSON keeps the last working configuration. Save `{}` to reset to defaults.
 
 ### Full example
 
-Most values below match defaults; workspace labels, monitor entries, and quota
-combinations are examples. Find monitor names with `hyprctl monitors`. Change
-host-specific Proton paths before enabling Proton Manager.
+Most values below match defaults; workspace labels, monitor entries, and quota combinations are examples. Find monitor names with `hyprctl monitors`. Change host-specific Proton paths before enabling Proton Manager.
 
 <details>
 <summary>Complete bar-local.json example (all supported options)</summary>
@@ -229,12 +213,9 @@ host-specific Proton paths before enabling Proton Manager.
 | `workspaceDisplay.normalLabels` | Replace numbered workspace labels, e.g. `"1": "Web"`. Default: `{}` (numbers). |
 | `workspaceDisplay.specialLabels` | Replace special-workspace names, e.g. `"steam": ""`. Default: `{}` (names). Does not create workspaces. |
 
-Inside a monitor entry, you can override `mode`, `topMediaMode`, `mediaPosition`, `edgeSpacing`,
-`hoverToggleEnabled`, `modules`, `workspaceDisplay`, `launchers`,
-`mouseBattery`, `quota`, and `backgrounds`. **`quota.openai.plan`, `dns`, `vpn`, and `protonManager` path settings are global only.**
+Inside a monitor entry, you can override `mode`, `topMediaMode`, `mediaPosition`, `edgeSpacing`, `hoverToggleEnabled`, `modules`, `workspaceDisplay`, `launchers`, `mouseBattery`, `quota`, and `backgrounds`. **`quota.openai.plan`, `dns`, `vpn`, and `protonManager` path settings are global only.**
 
-Example: DP-1 uses bottom music and both OpenAI periods; HDMI-A-1 uses top music
-and Go monthly usage. Other monitors inherit global settings. Modules must be enabled.
+Example: DP-1 uses bottom music and both OpenAI periods; HDMI-A-1 uses top music and Go monthly usage. Other monitors inherit global settings. Modules must be enabled.
 
 To pin/unpin the focused hover bar:
 
@@ -243,50 +224,48 @@ qs -c bar ipc call bar toggle
 ```
 
 Optional Hyprland binding: `bind = SUPER, C, exec, qs -c bar ipc call bar toggle`.
+
 The command does nothing on `always`/`off` outputs or when toggling is disabled.
 
 ### Background colors
 
-Set global colors in `backgrounds`. Override individual colors under
-`monitors.<name>.backgrounds`; omitted monitor keys inherit global colors.
-Missing global keys keep the current built-in defaults shown below and in the
-full example. An empty monitor object (`"backgrounds": {}`) inherits everything.
-Removing an override restores inheritance; saving `{}` resets all settings.
+Set global colors in `backgrounds`. Override individual colors under `monitors.<name>.backgrounds`; omitted monitor keys inherit global colors.
 
-Colors accept `#RRGGBB`, `#AARRGGBB` (**alpha first**, unlike Hyprglass tint
-colors), or `transparent`. For example, `#801F1F1F` is about 50% opaque.
-Invalid colors and unknown keys are ignored. Changes apply live, including open
-panels and tooltips; no restart or Hyprglass dependency is required.
+Missing global keys keep the current built-in defaults shown below and in the full example. An empty monitor object (`"backgrounds": {}`) inherits everything. Removing an override restores inheritance; saving `{}` resets all settings.
 
-| Background key | Surface | Default |
-| --- | --- | --- |
-| `workspaces` | Shared workspace/tray/launcher/update/Proton-icon box | `#99000000` |
-| `media` | Music box, in either top or bottom position | `#E6252525` |
-| `network` | Network/VPN/DNS box | `#20302F` |
-| `cpu` | CPU segment | `#292432` |
-| `gpu` | GPU segment | `#242D2C` |
-| `memory` | Memory segment | `#222A34` |
-| `controls` | Shared volume/Bluetooth/input-method/brightness box **and volume/brightness popups** | `#252733` |
-| `quota` | OpenAI/OpenCode Go quota box | `#30291F` |
-| `timeDate` | Shared battery/mouse/microphone/clock/notification box | `#211E1C` |
-| `calendar` | Calendar/weather panel | `#E61F1F1F` |
-| `wifi` | Wi-Fi panel | `#991F1F1F` |
-| `bluetooth` | Bluetooth panel | `#E61F1F1F` |
-| `battery` | Battery panel | `#E61F1F1F` |
-| `protonManager` | Proton Manager panel (not its path settings) | `#E61C1C22` |
-| `tooltips` | All bar tooltips, including network and launcher tooltips | `#CC1F1F1F` |
+Colors accept `#RRGGBB`, `#AARRGGBB` (**alpha first**, unlike Hyprglass tint colors), or `transparent`. For example, `#801F1F1F` is about 50% opaque.
 
-Each bar and its tooltips use that output's colors. Shared Wi-Fi and Proton
-panels follow the output that opened them: open from DP-1 to use DP-1 overrides,
-or from another output to use its overrides/global defaults. Services stay shared.
-Panel backgrounds are independent; changing calendar does not recolor battery
-or Bluetooth. Shared bar boxes stay shared. Text, borders, and other palette
-colors are unchanged; this is not a full-theme editor.
+Invalid colors and unknown keys are ignored.
+
+Changes apply live, including open panels and tooltips; no restart or Hyprglass dependency is required.
+
+| Background key  | Surface                                                                              | Default     |
+| --------------- | ------------------------------------------------------------------------------------ | ----------- |
+| `workspaces`    | Shared workspace/tray/launcher/update/Proton-icon box                                | `#99000000` |
+| `media`         | Music box, in either top or bottom position                                          | `#E6252525` |
+| `network`       | Network/VPN/DNS box                                                                  | `#20302F`   |
+| `cpu`           | CPU segment                                                                          | `#292432`   |
+| `gpu`           | GPU segment                                                                          | `#242D2C`   |
+| `memory`        | Memory segment                                                                       | `#222A34`   |
+| `controls`      | Shared volume/Bluetooth/input-method/brightness box **and volume/brightness popups** | `#252733`   |
+| `quota`         | OpenAI/OpenCode Go quota box                                                         | `#30291F`   |
+| `timeDate`      | Shared battery/mouse/microphone/clock/notification box                               | `#211E1C`   |
+| `calendar`      | Calendar/weather panel                                                               | `#E61F1F1F` |
+| `wifi`          | Wi-Fi panel                                                                          | `#991F1F1F` |
+| `bluetooth`     | Bluetooth panel                                                                      | `#E61F1F1F` |
+| `battery`       | Battery panel                                                                        | `#E61F1F1F` |
+| `protonManager` | Proton Manager panel (not its path settings)                                         | `#E61C1C22` |
+| `tooltips`      | All bar tooltips, including network and launcher tooltips                            | `#CC1F1F1F` |
+
+Each bar and its tooltips use that output's colors. Shared Wi-Fi and Proton panels follow the output that opened them: open from DP-1 to use DP-1 overrides, or from another output to use its overrides/global defaults.
+
+Services stay shared. Panel backgrounds are independent; changing calendar does not recolor battery or Bluetooth.
+
+Shared bar boxes stay shared. Text, borders, and other palette colors are unchanged; this is not a full-theme editor.
 
 ### Modules
 
-Set a module to `true` to show it or `false` to hide it. All default to `true`
-except **`protonManager`**, **`mouseBattery`**, and **`quota`**.
+Set a module to `true` to show it or `false` to hide it. All default to `true` except **`protonManager`**, **`mouseBattery`**, and **`quota`**.
 
 | Module | What you get |
 | --- | --- |
@@ -315,37 +294,24 @@ except **`protonManager`**, **`mouseBattery`**, and **`quota`**.
 | `weather` | Open-Meteo location search and forecasts. Requires `calendar`. |
 | `notifications` | Command-center DND/history status and panel toggle; `?` when unavailable. |
 
-Hiding a parent also hides dependent modules. Missing devices/tools show
-unavailable data rather than breaking the bar. Module order is fixed.
+Hiding a parent also hides dependent modules. Missing devices/tools show unavailable data rather than breaking the bar. Module order is fixed.
 
-Notifications use the existing `command-center` instance; start it separately.
-Left-click toggles its panel. The bell shows DND and whether history contains
-**uncleared notifications**, not unread status or visible popups. Opening the panel
-does not reset the indicator. Initial state is read on each connection and follows
-external changes; `?` means either state is unknown or unavailable.
+Notifications use the existing `command-center` instance; start it separately. On each connection, the bar waits for a snapshot matching its request on the
+listener stream. It then uses that stream to show DND and whether history contains **uncleared notifications**, not unread status or visible popups. The bell shows `?` before sync, with older versions lacking snapshot IPC, or after a disconnect while the bar retries. Left-click still toggles the existing panel without resetting the indicator.
+
 Disabling `modules.notifications` hides the integration without changing DND.
 
-Tray menus hold hover bars open without pinning/reserving space; hiding the
-tray closes its menu. Empty tray/Proton sections have no leading separator.
-Tray/Proton icons use compact 8 px gaps; section dividers have 13 px gaps on each
-side. Workspace/launcher icons retain `workspaceDisplay.itemSpacing`.
+Tray menus hold hover bars open without pinning/reserving space; hiding the tray closes its menu. Empty tray/Proton sections have no leading separator. Tray/Proton icons use compact 8 px gaps; section dividers have 13 px gaps on each side. Workspace/launcher icons retain `workspaceDisplay.itemSpacing`.
 
 ### Shortcuts and optional settings
 
 #### Tooltip layers and Hyprglass
 
-Bottom and top media windows use **`quickshell-bottom-bar`** and
-**`quickshell-top-media`**, respectively. Target these names instead of the
-generic `quickshell` namespace in compositor layer rules.
+Bottom and top media windows use **`quickshell-bottom-bar`** and **`quickshell-top-media`**, respectively. Target these names instead of the generic `quickshell` namespace in compositor layer rules.
 
-All bar tooltips use the layer-shell namespace **`quickshell-bar-tooltip`**,
-including network, system statistics, batteries, launchers, Proton Manager,
-quota, Bluetooth, and media. Tooltips stay on their source output, above the
-bottom bar or below top media, without taking focus or reserving screen space.
-Volume, brightness, and tray menus remain popups, not tooltip layers.
+All bar tooltips use the layer-shell namespace **`quickshell-bar-tooltip`**, including network, system statistics, batteries, launchers, Proton Manager, quota, Bluetooth, and media. Tooltips stay on their source output, above the bottom bar or below top media, without taking focus or reserving screen space. Volume, brightness, and tray menus remain popups, not tooltip layers.
 
-For Hyprglass versions with the Lua API, add this to your Hyprland configuration
-after loading the plugin:
+For Hyprglass versions with the Lua API, add this to your Hyprland configuration after loading the plugin:
 
 ```lua
 if hl.plugin.hyprglass then
@@ -355,9 +321,7 @@ if hl.plugin.hyprglass then
 end
 ```
 
-Open a tooltip and use `hyprctl layers` to verify the namespace. Hyprglass is
-optional; its layer support must match your Hyprland version. Adjust tooltip
-color/alpha with `backgrounds.tooltips`; the default remains unchanged.
+Open a tooltip and use `hyprctl layers` to verify the namespace. Hyprglass is optional; its layer support must match your Hyprland version. Adjust tooltip color/alpha with `backgrounds.tooltips`; the default remains unchanged.
 
 #### Optional settings
 
@@ -382,21 +346,13 @@ color/alpha with `backgrounds.tooltips`; the default remains unchanged.
 | `protonManager.umuConfigPath` | Existing umu TOML config file to update. |
 | `protonManager.sandboxCompatibilityToolsDir` | Same Proton folder as seen inside your gaming sandbox. Without a sandbox, use the host folder here too. |
 
-Proton paths must be absolute, contain no `..`, and refer to an existing setup.
-The example paths match this author's gaming PC, not necessarily yours.
+Proton paths must be absolute, contain no `..`, and refer to an existing setup. The example paths match this author's gaming PC, not necessarily yours.
 
 ### Wi-Fi, VPN, and DNS
 
-Expand a connected/saved Wi-Fi card to choose **Auto** (network-advertised DNS) or a configured DNS
-provider. Selection stays pending until **Confirm** saves it per profile.
-**Test** checks the pending provider's servers without saving; **Cancel** restores
-the saved choice. Home Wi-Fi listed in `vpn.routerManagedSsids` is
-locked to automatic/router-advertised DNS; saved manual DNS is reset there.
-Other custom settings stay untouched until explicitly replaced.
+Expand a connected/saved Wi-Fi card to choose **Auto** (network-advertised DNS) or a configured DNS provider. Selection stays pending until **Confirm** saves it per profile. **Test** checks the pending provider's servers without saving; **Cancel** restores the saved choice. Home Wi-Fi listed in `vpn.routerManagedSsids` is locked to automatic/router-advertised DNS; saved manual DNS is reset there. Other custom settings stay untouched until explicitly replaced.
 
-VPN detection and DNS reporting are independent. Router VPN is an assumption
-from configured Wi-Fi names; colors are **not security guarantees**. School
-VPN plus assumed router VPN produces an amber nesting/overhead warning.
+VPN detection and DNS reporting are independent. Router VPN is an assumption from configured Wi-Fi names; colors are **not security guarantees**. School VPN plus assumed router VPN produces an amber nesting/overhead warning.
 
 [Network guide: DNS application, prompts, indicators, and school VPN setup](docs/network.md).
 
@@ -412,8 +368,7 @@ Device permissions and account setup are covered in the [setup guide](docs/setup
 - [OpenAI and OpenCode Go quota](docs/setup.md#quota)
 - [Battery charge limits](docs/setup.md#battery-charge-limits)
 
-The DJI Mic Mini USB access rule referenced above is bundled in
-`scripts/70-dji-mic-mini.rules`:
+The DJI Mic Mini USB access rule referenced above is bundled in `scripts/70-dji-mic-mini.rules`:
 
 ```udev
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2ca3", ATTR{idProduct}=="4011", TAG+="uaccess"
@@ -425,5 +380,4 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2ca3", ATTR{idPro
 - [Wi-Fi, DNS choices, and VPN indicators](docs/network.md)
 - [Proton Manager: setup, usage, and safety](docs/proton-manager.md)
 
-Development tests and instructions stay in Git-ignored `tests/` on the main
-machine. Fresh Git clones and client copies do not include them.
+Development tests and instructions stay in Git-ignored `tests/` on the main machine. Fresh Git clones and client copies do not include them.
