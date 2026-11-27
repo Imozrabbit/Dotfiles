@@ -8,6 +8,7 @@ QtObject {
     property int topMargin: 110
 
     property bool quotaEnabled: true
+    property var quotaPlans: ["plus", "business"]
     property bool mouseBatteryEnabled: true
     property bool micBatteryEnabled: true
 

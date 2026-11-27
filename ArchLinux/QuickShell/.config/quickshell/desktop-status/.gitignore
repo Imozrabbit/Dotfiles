@@ -1,0 +1,4 @@
+!/.gitignore
+/api/openai.json
+/api/.openai.json.*
+/tmp/

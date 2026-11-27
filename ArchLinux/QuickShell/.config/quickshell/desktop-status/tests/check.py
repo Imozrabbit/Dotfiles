@@ -6,13 +6,18 @@ from math import ceil, floor
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 
 
-def check():
+def check(include_siblings=False):
+    root = Path(__file__).resolve().parents[1]
+    tmp = root / "tmp/openai-quota"
+    tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Isolation must precede Qt imports/application creation.
-    with tempfile.TemporaryDirectory(prefix="desktop-status-check-", dir="/tmp/opencode") as private:
-        for name in ("XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "TMPDIR", "XDG_RUNTIME_DIR"):
+    with tempfile.TemporaryDirectory(prefix="panel-", dir=tmp) as private:
+        for name in ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+                     "TMPDIR", "XDG_RUNTIME_DIR"):
             path = Path(private, name)
             path.mkdir(mode=0o700)
             os.environ[name] = str(path)
@@ -28,7 +33,6 @@ def check():
 
         app = QGuiApplication([])
         engine = QQmlEngine()
-        root = Path(__file__).resolve().parents[1]
         panel_path = root / "ui/StatusPanel.qml"
         assert panel_path.is_file(), "Desktop status panel not implemented"
 
@@ -228,6 +232,31 @@ Window {{
         assert quota.property("refreshCount").toInt() == 1, "Click must request one refresh"
         assert quota.property("lastForce").toBool(), "Click must bypass refresh cooldown"
 
+        shared = create(root / "tests/quota-fixture.qml", source='''
+import QtQml
+QtObject {
+    property bool available: false
+    property string selectedPlan: "plus"
+    property bool canSwitchPlan: true
+    function cyclePlan() { selectedPlan = selectedPlan === "plus" ? "business" : "plus" }
+}
+''')
+        panel.setProperty("quotaService", shared)
+        other_panel = create(panel_path, {
+            "config": config, "currentDate": QDateTime.fromMSecsSinceEpoch(now),
+            "quotaService": shared, "mouseService": None, "micService": None,
+        })
+        other_heading = other_panel.findChild(QQuickItem, "quotaHeading")
+        assert heading.property("text") == other_heading.property("text") == "OPENAI - Plus"
+        QTest.mouseClick(window, Qt.RightButton, pos=point)
+        QTest.qWait(20)
+        assert heading.property("text") == other_heading.property("text") == "OPENAI - Business"
+        shared.setProperty("canSwitchPlan", False)
+        QTest.mouseClick(window, Qt.RightButton, pos=point)
+        QTest.qWait(20)
+        assert heading.property("text") == "OPENAI - Business"
+        panel.setProperty("quotaService", quota)
+
         column = panel.findChild(QQuickItem, "statusColumn")
         assert column is not None and column.height() > 0
         for section in column.childItems():
@@ -252,7 +281,7 @@ Window {{
         # Run the actual sibling weather row with fixture data, without its
         # Wayland surface or network service. Standalone installs may omit it.
         weather_path = root.parent / "weather/WeatherOsd.qml"
-        if weather_path.is_file():
+        if include_siblings and weather_path.is_file():
             source = weather_path.read_text()
             row_source = source[source.index("        RowLayout {"):source.rfind("\n    }")]
             weather = create(root / "tests/weather.qml", source='''
@@ -384,4 +413,4 @@ Item {{
 
 
 if __name__ == "__main__":
-    check()
+    check(include_siblings="--siblings" in sys.argv[1:])

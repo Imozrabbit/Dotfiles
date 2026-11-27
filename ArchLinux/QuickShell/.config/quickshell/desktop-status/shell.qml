@@ -29,12 +29,11 @@ ShellRoot {
         font.pixelSize: root.config.clockSecondSize
     }
 
-    LazyLoader {
-        id: quotaLoader
-        active: root.hasTargetScreen && root.config.quotaEnabled
-        Services.OpenAiUsage {
-            currentDate: clock.date
-        }
+    Services.OpenAiUsage {
+        id: openAiQuota
+        enabled: root.hasTargetScreen && root.config.quotaEnabled
+        plans: root.config.quotaPlans
+        currentDate: clock.date
     }
     LazyLoader {
         id: mouseLoader
@@ -88,7 +87,7 @@ ShellRoot {
                 id: panel
                 anchors.fill: parent
                 config: root.config
-                quotaService: quotaLoader.item
+                quotaService: openAiQuota
                 mouseService: mouseLoader.item
                 micService: root.micService
                 currentDate: clock.date

@@ -47,7 +47,7 @@ Item {
                 id: quotaHeading
                 objectName: "quotaHeading"
                 width: parent.width
-                text: "OPENAI"
+                text: root.quotaService?.selectedPlan === "business" ? "OPENAI - Business" : "OPENAI - Plus"
                 color: root.config.mutedColor
                 font.family: root.config.fontFamily
                 font.pixelSize: root.config.fontSize - 4
@@ -84,6 +84,11 @@ Item {
                 valueText: root.resetTime(root.snapshot?.fiveHour)
                 fraction: remaining === null ? -1 : remaining / 100
                 onRefreshRequested: force => root.quotaService?.refresh(force)
+            }
+            TapHandler {
+                enabled: root.quotaService?.canSwitchPlan ?? false
+                acceptedButtons: Qt.RightButton
+                onTapped: root.quotaService.cyclePlan()
             }
         }
 
