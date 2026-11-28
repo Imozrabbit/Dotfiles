@@ -74,25 +74,19 @@ Item {
         // Reposition remaining cards smoothly
         displaced: Animations.GridDisplaced {}
 
-        cellWidth: {
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/3440x1440")
-                return 320;
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/1080x1920")
-                return 180;
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/515x1920")
-                return 145;
-            return 320;
+        readonly property size cell_size: {
+            switch (root.appState.chosen_wallpaper_folder.toString()) {
+            case root.appState.wallpaper_library_url + "/1080x1920":
+                return Qt.size(180, 360);
+            case root.appState.wallpaper_library_url + "/515x1920":
+                return Qt.size(145, 360);
+            default:
+                return Qt.size(320, 180);
+            }
         }
 
-        cellHeight: {
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/3440x1440")
-                return 180;
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/1080x1920")
-                return 360;
-            if (root.appState.chosen_wallpaper_folder.toString() === "file:///home/Zrabbit/Pictures/Wallpaper/hyprpaper/515x1920")
-                return 360;
-            return 180;
-        }
+        cellWidth: cell_size.width
+        cellHeight: cell_size.height
 
         // Detect clicks on empty grid space, excluding wallpaper cards
         TapHandler {

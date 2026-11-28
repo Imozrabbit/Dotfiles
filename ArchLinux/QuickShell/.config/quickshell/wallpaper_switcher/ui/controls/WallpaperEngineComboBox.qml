@@ -11,7 +11,7 @@ ComboBox {
     required property Core.Theme theme
     required property Core.AppState appState
 
-    // Start with the first entry
+    // Start without a selected utility
     currentIndex: -1
 
     property string placeholderText: "Select Utility"

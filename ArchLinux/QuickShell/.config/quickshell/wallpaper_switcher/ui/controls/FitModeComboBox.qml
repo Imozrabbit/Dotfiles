@@ -11,8 +11,8 @@ Item {
     required property Core.Theme theme
     required property Core.AppState appState
 
-    property bool ifActive: appState.chosen_utility !== ""
-    property string disabledTooltip: "Pick a wallpaper utility first"
+    readonly property bool ifActive: appState.chosen_utility !== "" && !appState.is_lockscreen
+    readonly property string disabledTooltip: appState.is_lockscreen ? "Hyprlock always uses Cover" : "Pick a wallpaper utility first"
 
     implicitWidth: root.implicitWidth
     implicitHeight: root.implicitHeight
@@ -28,8 +28,7 @@ Item {
 
         enabled: container.ifActive
 
-        // Start withtout selecting the first fit mode automatically
-        currentIndex: -1
+        currentValue: container.appState.effective_mode
 
         property string placeholderText: "Select Fit Mode"
 
@@ -84,17 +83,7 @@ Item {
 
         // Fit mode data
         model: container.appState.modes
-        //displayText: currentIndex >= 0 ? currentText : placeholderText
-        displayText: container.appState.chosen_mode !== "" ? container.appState.chosen_mode : placeholderText
-
-        // Synchronize the ComboBox with modes stored in AppState
-        function syncSelection() {
-            Qt.callLater(function () {
-                root.currentIndex = container.appState.modes.indexOf(container.appState.chosen_mode);
-            });
-        }
-        Component.onCompleted: syncSelection()
-        onCountChanged: syncSelection()
+        displayText: container.appState.effective_mode || placeholderText
 
         // Store the newly selected mode in AppState
         onActivated: {
@@ -104,7 +93,7 @@ Item {
         // Text displayed inside the closed ComboBox
         contentItem: Text {
             text: root.displayText
-            color: container.appState.chosen_mode === "" ? container.theme.subTextColor : container.theme.mainColor
+            color: container.appState.effective_mode === "" ? container.theme.subTextColor : container.theme.mainColor
             font: root.font
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

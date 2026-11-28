@@ -16,6 +16,39 @@ Item {
 
     implicitHeight: controls.implicitHeight
 
+    component SelectionToolTip: ToolTip {
+        id: tooltip
+
+        delay: 300
+        timeout: 3000
+
+        x: (parent.width - width) / 2
+        y: -height - 6
+
+        leftPadding: 10
+        rightPadding: 10
+        topPadding: 6
+        bottomPadding: 6
+
+        font.family: first_row.theme.fontFamily
+        font.pixelSize: first_row.theme.toolTip_fontSize
+        font.bold: true
+
+        contentItem: Text {
+            text: tooltip.text
+            color: first_row.theme.mainColor
+            font: tooltip.font
+            horizontalAlignment: Text.AlignHCenter
+        }
+
+        background: Rectangle {
+            color: first_row.theme.tooltipBg
+            border.color: first_row.theme.tooltipBorder
+            border.width: 1
+            radius: first_row.theme.radiusMedium
+        }
+    }
+
     RowLayout {
         id: controls
         anchors.fill: parent
@@ -28,10 +61,34 @@ Item {
             appState: first_row.appState
         }
 
+        Text {
+            id: lockscreen_indicator
+
+            visible: first_row.appState.is_lockscreen
+            text: "󰷛"
+            color: first_row.theme.subTextColor
+            font.family: first_row.theme.fontFamily
+            font.pixelSize: first_row.theme.normalText_fontSize
+
+            Accessible.role: Accessible.StaticText
+            Accessible.name: lockscreen_tooltip.text
+
+            HoverHandler {
+                id: lockscreen_hover
+            }
+
+            SelectionToolTip {
+                id: lockscreen_tooltip
+
+                visible: lockscreen_indicator.visible && lockscreen_hover.hovered
+                text: "Lockscreen background selection"
+            }
+        }
+
         Item {
             implicitWidth: flash_button.implicitWidth
             implicitHeight: flash_button.implicitHeight
-            visible: first_row.appState.chosen_monitor >= 0 ? true : false
+            visible: first_row.appState.chosen_monitor_index >= 0
 
             HoverHandler {
                 id: flash_hover
@@ -44,11 +101,7 @@ Item {
                 anchors.fill: parent
 
                 enabled: true
-                onClicked: {
-                    onFlashRequested: {
-                        first_row.flashRequested();
-                    }
-                }
+                onClicked: first_row.flashRequested()
 
                 implicitWidth: flash_button_text.implicitWidth
                 implicitHeight: flash_button_text.implicitHeight
@@ -75,41 +128,9 @@ Item {
                 background: null
             }
 
-            ToolTip {
-                id: flash_tooltip
-
+            SelectionToolTip {
                 visible: flash_hover.hovered
-
                 text: "Flash Selected Monitor"
-
-                delay: 300
-                timeout: 3000
-
-                x: (parent.width - width) / 2
-                y: -height - 6
-
-                leftPadding: 10
-                rightPadding: 10
-                topPadding: 6
-                bottomPadding: 6
-
-                font.family: first_row.theme.fontFamily
-                font.pixelSize: first_row.theme.toolTip_fontSize
-                font.bold: true
-
-                contentItem: Text {
-                    text: flash_tooltip.text
-                    color: first_row.theme.mainColor
-                    font: flash_tooltip.font
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
-                background: Rectangle {
-                    color: first_row.theme.tooltipBg
-                    border.color: first_row.theme.tooltipBorder
-                    border.width: 1
-                    radius: first_row.theme.radiusMedium
-                }
             }
         }
 

@@ -11,23 +11,23 @@ PanelWindow {
     required property Core.AppState appState
 
     property ShellScreen previewScreen: null
+    readonly property bool can_preview: root.previewScreen !== null && root.appState.chosen_wallpaper_url.toString() !== "" && root.appState.effective_mode !== ""
+    onCan_previewChanged: {
+        if (!root.can_preview)
+            root.appState.if_preview = false;
+    }
 
     exclusiveZone: 0
-    focusable: false
-    visible: root.appState.if_preview
+    visible: root.can_preview && root.appState.if_preview
     color: "black"
 
     WlrLayershell.namespace: "quickshell-wallpaper-preview"
     WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     screen: previewScreen
 
     function togglePreview(): void {
-        if (root.previewScreen === null || root.appState.chosen_wallpaper_url.toString().length === 0 || root.appState.chosen_mode === "") {
-            root.appState.if_preview = false;
-            return;
-        }
-
-        root.appState.if_preview = !root.appState.if_preview;
+        root.appState.if_preview = root.can_preview && !root.appState.if_preview;
     }
 
     anchors {
@@ -44,6 +44,8 @@ PanelWindow {
         source: root.appState.chosen_wallpaper_url
         clip: true
         asynchronous: true
+        focus: true
+        Keys.onEscapePressed: root.appState.if_preview = false
 
         horizontalAlignment: Image.AlignHCenter
         verticalAlignment: Image.AlignVCenter
@@ -72,12 +74,6 @@ PanelWindow {
         anchors.fill: parent
         onClicked: root.appState.if_preview = false
     }
-    Shortcut {
-        sequence: "Escape"
-        enabled: root.visible
-        onActivated: root.appState.if_preview = false
-    }
-
     // Disable shortcuts
     ShortcutInhibitor {
         window: root

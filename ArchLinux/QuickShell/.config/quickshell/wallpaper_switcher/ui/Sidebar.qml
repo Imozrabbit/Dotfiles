@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 
 import qs.core as Core
+import "../core/WallpaperFiles.js" as WallpaperFiles
 
 Drawer {
     id: root
@@ -24,7 +25,13 @@ Drawer {
     required property Core.Theme theme
     required property Core.AppState appState
 
+    signal bookmarkRequested(string path)
+
     property url current_folder: appState.chosen_wallpaper_folder
+    property string startupFolder: ""
+    property bool bookmarkBusy: false
+    readonly property string current_path: WallpaperFiles.localPath(root.current_folder)
+    readonly property bool current_bookmarked: root.startupFolder !== "" && root.startupFolder === root.current_path
 
     edge: Qt.LeftEdge
 
@@ -37,15 +44,6 @@ Drawer {
     // Reset the browser to the currently selected folder when opened
     onAboutToShow: {
         root.current_folder = root.appState.chosen_wallpaper_folder;
-    }
-
-    // Convert a file URL into a readable Linux path : parent dir + current dir
-    function local_path(file_url) {
-        let path = file_url.toString();
-        if (path.startsWith("file://"))
-            path = decodeURIComponent(path.slice(7));
-        const folders = path.split("/").filter(folder => folder !== "");
-        return folders.slice(-2).join("/");
     }
 
     // Build image filename filters from the search field
@@ -71,14 +69,6 @@ Drawer {
         context: Qt.WindowShortcut
         enabled: root.opened && search_field.text.length > 0
         onActivated: search_field.clear()
-    }
-
-    // Tab to toggle sidebar
-    Shortcut {
-        sequences: ["Tab"]
-        context: Qt.WindowShortcut
-        enabled: root.opened
-        onActivated: root.close()
     }
 
     // Show only readable directories from the current folder
@@ -111,7 +101,7 @@ Drawer {
     contentItem: ColumnLayout {
         spacing: 0
 
-        // Sidebar title and close button
+        // Sidebar title and header controls
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 44
@@ -125,6 +115,37 @@ Drawer {
                 font.family: root.theme.fontFamily
                 font.pixelSize: root.theme.normalText_fontSize + 4
                 font.bold: true
+            }
+            ToolButton {
+                id: bookmark_button
+                objectName: "startupFolderBookmark"
+
+                anchors {
+                    left: parent.left
+                    verticalCenter: parent.verticalCenter
+                }
+                implicitWidth: 28
+                implicitHeight: 28
+                enabled: root.current_path !== "" && !root.bookmarkBusy
+                hoverEnabled: true
+                Accessible.name: root.current_bookmarked ? "Clear startup folder bookmark" : "Bookmark current folder for startup"
+                onClicked: root.bookmarkRequested(root.current_bookmarked ? "" : root.current_path)
+
+                contentItem: Text {
+                    text: root.current_bookmarked ? "\uf02e" : "\uf097"
+                    color: {
+                        if (bookmark_button.down)
+                            return root.theme.accentPressed;
+                        if (bookmark_button.hovered)
+                            return root.theme.accentHover;
+                        return root.current_bookmarked ? root.theme.accentColor : root.theme.subTextColor;
+                    }
+                    font.family: root.theme.fontFamily
+                    font.pixelSize: root.theme.normalText_fontSize
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: null
             }
             // Close button positioned independently in the right corner
             ToolButton {
@@ -213,7 +234,7 @@ Drawer {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignHCenter
 
-                    text: root.local_path(root.current_folder)
+                    text: WallpaperFiles.shortPath(root.current_folder)
                     color: root.theme.subTextColor
 
                     font.family: root.theme.fontFamily
@@ -240,6 +261,7 @@ Drawer {
         // Directory list
         ListView {
             id: folder_list
+            objectName: "finderEntries"
 
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -263,26 +285,17 @@ Drawer {
 
                 required property string fileName
                 required property url fileUrl
+                required property string filePath
+                required property string fileSuffix
                 required property bool fileIsDir
-                readonly property bool fileIsPic: !fileIsDir && is_picture(fileUrl)
+                readonly property bool fileIsPic: !fileIsDir && WallpaperFiles.extensions.includes(fileSuffix.toLowerCase())
+                readonly property bool bookmarked: fileIsDir && filePath === root.startupFolder
 
                 width: ListView.view.width
                 height: 36
 
                 leftPadding: 12
                 rightPadding: 12
-
-                function is_picture(fileUrl) {
-                    const path = fileUrl.toString().toLowerCase();
-                    return /\.(png|jpe?g|webp|gif|bmp|avif)$/.test(path);
-                }
-
-                function trimPath(fileUrl) {
-                    const url = fileUrl.toString();
-                    if (url.startsWith("file://"))
-                        return decodeURIComponent(url.slice(7));
-                    return url;
-                }
 
                 enabled: fileIsDir || fileIsPic
                 hoverEnabled: enabled
@@ -306,7 +319,7 @@ Drawer {
                         }
                     }
                     if (fileIsPic) {
-                        root.appState.chosen_wallpaper = trimPath(fileUrl);
+                        root.appState.chosen_wallpaper = filePath;
                         // URL used by Image.source to read the resolution
                         root.appState.chosen_wallpaper_url = fileUrl;
                     }
@@ -353,6 +366,17 @@ Drawer {
 
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Text {
+                        objectName: "startupFolderMarker"
+                        visible: folder_entry.bookmarked
+                        text: "\uf02e"
+                        color: root.theme.accentColor
+                        font.family: root.theme.fontFamily
+                        font.pixelSize: root.theme.normalText_fontSize
+                        Layout.alignment: Qt.AlignVCenter
+                        Accessible.name: "Startup folder"
                     }
                 }
 

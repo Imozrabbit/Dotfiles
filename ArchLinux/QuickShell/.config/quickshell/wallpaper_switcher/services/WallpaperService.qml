@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import Quickshell.Io
 import QtQml
 
 import qs.core as Core
@@ -9,6 +10,9 @@ Scope {
     id: root
 
     required property Core.AppState appState
+    readonly property string statePath: Quickshell.statePath("wallpapers.json")
+    readonly property bool applying: apply_process.pending
+    property string applyMessage: ""
 
     function refresh() {
         const folder_to_refresh = root.appState.chosen_wallpaper_folder;
@@ -27,35 +31,36 @@ Scope {
     }
 
     function apply(wallpaperUtility, monitor_name, wallpaper_path, fit_mode) {
+        if (root.applying)
+            return;
+
         const path = wallpaper_path.toString();
-        if (monitor_name === "") {
-            console.warn("No monitor selected.");
-            return;
-        }
-        if (path === "") {
-            console.warn("No wallpaper selected.");
-            return;
-        }
-        if (fit_mode === "") {
-            console.warn("No fit mode selected");
-            return;
-        }
-        const mode = fit_mode.toLowerCase();
-        const utility = wallpaperUtility.toLowerCase();
-
-        if (utility !== "swaybg" && utility !== "hyprpaper") {
-            console.warn("Unknown wallpaper utility:", utility);
-            return;
-        }
-
-        wallpaper_state_store.saveSelection(utility, monitor_name, path, mode);
+        root.applyMessage = "";
+        apply_process.command = [Quickshell.shellPath("scripts/apply.sh"), root.statePath, wallpaperUtility, monitor_name, path, fit_mode];
+        apply_process.pending = true;
+        apply_process.running = true;
     }
 
-    WallpaperStateStore {
-        id: wallpaper_state_store
+    Process {
+        id: apply_process
 
-        onSelectionSaved: path => {
-            Quickshell.execDetached([Quickshell.shellPath("scripts/apply.sh"), path]);
+        property bool pending: false
+
+        stderr: StdioCollector {
+            id: apply_errors
+        }
+
+        onExited: (exit_code, exit_status) => {
+            const details = apply_errors.text.trim();
+            root.applyMessage = details || (exit_code !== 0 || exit_status !== 0 ? "Wallpaper application failed." : "");
+            apply_process.pending = false;
+        }
+
+        onRunningChanged: {
+            if (!apply_process.running && apply_process.pending) {
+                root.applyMessage = "Could not start the wallpaper apply script.";
+                apply_process.pending = false;
+            }
         }
     }
 

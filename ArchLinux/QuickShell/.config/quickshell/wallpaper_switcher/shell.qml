@@ -20,26 +20,24 @@ Scope {
 
     // Shared application configuration.
     Core.Theme {
-        id: theme
+        id: ui_theme
     }
 
     // Shared mutable application state.
     Core.AppState {
-        id: appState
+        id: app_state
+
+        monitors: Array.from(Hyprland.monitors.values)
     }
 
-    // Convert the selected Hyprland monitor ID into a ShellScreen
-    // that can be assigned to MonitorContour.targetScreen.
     readonly property ShellScreen selected_screen: {
-        const monitors = Hyprland.monitors.values;
-
-        if (monitors.length === 0)
+        if (app_state.chosen_monitor_index < 0)
             return null;
 
         for (const screen of Quickshell.screens) {
             const monitor = Hyprland.monitorFor(screen);
 
-            if (monitor && monitor.id === appState.chosen_monitor)
+            if (monitor && monitor.name === app_state.chosen_monitor_name)
                 return screen;
         }
 
@@ -49,15 +47,24 @@ Scope {
     Services.WallpaperService {
         id: wallpaper_service
 
-        appState: appState
+        appState: app_state
+    }
+
+    Services.StartupFolderService {
+        id: startup_folder_service
+
+        appState: app_state
+        statePath: wallpaper_service.statePath
+        onErrorOccurred: message => wallpaper_service.applyMessage = message
     }
 
     Ui.MainWindow {
         id: main_window
 
-        theme: theme
-        appState: appState
+        theme: ui_theme
+        appState: app_state
         wallpaperService: wallpaper_service
+        startupFolderService: startup_folder_service
         onFlashRequested: {
             flashing.flash();
         }
@@ -70,7 +77,7 @@ Scope {
     Overlays.MonitorContour {
         id: flashing
 
-        theme: theme
+        theme: ui_theme
         targetScreen: root.selected_screen
 
         visible: root.selected_screen !== null
@@ -79,8 +86,8 @@ Scope {
     Overlays.WallpaperPreview {
         id: wallpaper_preview
 
-        appState: appState
-        theme: theme
+        appState: app_state
+        theme: ui_theme
         previewScreen: root.selected_screen
     }
 }

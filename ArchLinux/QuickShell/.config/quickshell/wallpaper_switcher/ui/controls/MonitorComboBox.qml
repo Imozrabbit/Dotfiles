@@ -3,8 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
-import Quickshell.Hyprland
-
 import qs.core as Core
 
 ComboBox {
@@ -12,9 +10,6 @@ ComboBox {
 
     required property Core.Theme theme
     required property Core.AppState appState
-
-    // Start without selecting the first monitor automatically
-    currentIndex: -1
 
     property string placeholderText: "Select Monitor"
 
@@ -63,33 +58,20 @@ ComboBox {
 
     implicitWidth: popup.visible ? Math.max(minimumWidth, popupRequiredWidth, closedRequiredWidth) : Math.max(minimumWidth, closedRequiredWidth)
 
-    // Hyprland monitor data and displayed value
-    model: Hyprland.monitors.values
-    valueRole: "id"
-    textRole: "name"
+    model: root.appState.monitors.map(monitor => monitor.name)
+    // Track the connector name so replacing the model does not select row zero.
+    currentValue: root.appState.chosen_monitor_name
     displayText: currentIndex >= 0 ? currentText : placeholderText
 
-    // Restore the saved monitor, or remain unselected
-    function syncSelection() {
-        Qt.callLater(function () {
-            const saved_index = root.indexOfValue(root.appState.chosen_monitor);
-
-            root.currentIndex = saved_index;
-        });
-    }
-    Component.onCompleted: syncSelection()
-    onCountChanged: syncSelection()
-
     // Store the newly selected monitor in AppState
-    onActivated: {
-        root.appState.chosen_monitor_name = currentText;
-        root.appState.chosen_monitor = currentValue;
+    onActivated: index => {
+        root.appState.chosen_monitor_name = root.textAt(index);
     }
 
     // Text displayed inside the closed ComboBox
     contentItem: Text {
         text: root.displayText
-        color: root.appState.chosen_monitor < 0 ? root.theme.subTextColor : root.theme.mainColor
+        color: root.currentIndex < 0 ? root.theme.subTextColor : root.theme.mainColor
         font: root.font
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -128,7 +110,7 @@ ComboBox {
     delegate: ItemDelegate {
         id: monitor_entry
         hoverEnabled: true
-        required property HyprlandMonitor modelData
+        required property string modelData
         required property int index
         width: ListView.view ? ListView.view.width : root.width - root.popupHorizontalPadding * 2
         height: root.entryHeight
@@ -157,7 +139,7 @@ ComboBox {
                     leftMargin: selected_marker.visible ? root.markerGap : root.selectedMarkerSpace
                     verticalCenter: parent.verticalCenter
                 }
-                text: monitor_entry.modelData.name
+                text: monitor_entry.modelData
                 color: root.currentIndex === monitor_entry.index ? root.theme.mainColor : root.theme.subTextColor
                 font: root.font
                 horizontalAlignment: Text.AlignHCenter
@@ -215,7 +197,7 @@ ComboBox {
     ToolTip {
         id: monitor_tooltip
 
-        visible: monitor_hover.hovered && root.appState.chosen_monitor >= 0
+        visible: monitor_hover.hovered && root.currentIndex >= 0
 
         text: "Identify selected monitor"
 

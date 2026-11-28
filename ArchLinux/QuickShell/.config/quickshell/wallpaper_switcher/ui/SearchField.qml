@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 
 import qs.core as Core
+import "../core/WallpaperFiles.js" as WallpaperFiles
 
 Item {
     id: root
@@ -72,7 +73,7 @@ Item {
     readonly property var grid_filter: searchFilter(search_field.text)
     function searchFilter(searchText) {
         const result = searchText.trim().toLowerCase();
-        const extensions = ["png", "jpg", "jpeg", "webp", "bmp"];
+        const extensions = WallpaperFiles.extensions;
 
         // No search: show every supported image
         if (result === "")

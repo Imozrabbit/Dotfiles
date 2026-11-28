@@ -6,52 +6,19 @@ import QtQuick.Layouts
 
 import qs.core as Core
 import qs.services as Services
+import "../core/WallpaperFiles.js" as WallpaperFiles
 
 RowLayout {
     id: root
-
-    // Convert a file URL into a readable Linux path : parent dir + current dir
-    function local_path(file_url) {
-        if (!file_url)
-            return "";
-        let path = file_url.toString();
-        if (path.startsWith("file://"))
-            path = decodeURIComponent(path.slice(7));
-        const folders = path.split("/").filter(folder => folder !== "");
-        return folders.slice(-2).join("/");
-    }
-
-    // Convert a file URL into a full readable Linux path
-    function full_local_path(file_url) {
-        if (!file_url)
-            return "";
-        let path = file_url.toString();
-        if (path.startsWith("file://"))
-            path = decodeURIComponent(path.slice(7));
-        return path;
-    }
 
     required property Core.Theme theme
     required property Core.AppState appState
     required property Services.WallpaperService wallpaperService
 
+    signal explorerRequested
     signal previewRequested
 
     spacing: root.theme.gapSmall
-
-    // Sliding folder browser
-    Sidebar {
-        id: folder_sidebar
-        theme: root.theme
-        appState: root.appState
-    }
-
-    Shortcut {
-        sequences: ["Tab"]
-        context: Qt.WindowShortcut
-        enabled: folder_sidebar.closed
-        onActivated: folder_sidebar.open()
-    }
 
     Button {
         id: choose_folder_button
@@ -60,7 +27,7 @@ RowLayout {
         implicitWidth: folder_button_text.implicitWidth + 24
         implicitHeight: folder_button_text.implicitHeight + 10
 
-        onClicked: folder_sidebar.opened ? folder_sidebar.close() : folder_sidebar.open()
+        onClicked: root.explorerRequested()
 
         contentItem: Text {
             id: folder_button_text
@@ -111,16 +78,9 @@ RowLayout {
             id: path_hover
         }
 
-        TextMetrics {
-            id: path_text
-            text: selected_folder_path.text
-            font.family: root.theme.fontFamily
-            font.pixelSize: root.theme.normalText_fontSize
-        }
-
         Text {
             id: selected_folder_path
-            text: root.local_path(root.appState.chosen_wallpaper_folder) + "/"
+            text: WallpaperFiles.shortPath(root.appState.chosen_wallpaper_folder) + "/"
 
             anchors.left: parent.left
             anchors.leftMargin: root.theme.gapSmall
@@ -141,7 +101,7 @@ RowLayout {
             id: path_tooltip
 
             visible: path_hover.hovered
-            text: root.full_local_path(root.appState.chosen_wallpaper_folder)
+            text: WallpaperFiles.localPath(root.appState.chosen_wallpaper_folder)
             delay: 300
 
             x: (parent.width - width) / 2

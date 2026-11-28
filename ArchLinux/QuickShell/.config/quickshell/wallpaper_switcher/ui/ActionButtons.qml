@@ -16,6 +16,17 @@ RowLayout {
 
     signal previewRequested
 
+    readonly property bool can_select_wallpaper: root.appState.chosen_wallpaper !== "" && root.appState.chosen_monitor_index >= 0 && root.appState.effective_mode !== ""
+    readonly property string selection_hint: {
+        if (root.appState.chosen_monitor_index < 0)
+            return "Select a monitor";
+        if (root.appState.effective_mode === "")
+            return "Select a fit mode";
+        if (root.appState.chosen_wallpaper === "")
+            return "Select a wallpaper";
+        return "";
+    }
+
     spacing: root.theme.gapSmall
 
     Item {
@@ -114,7 +125,7 @@ RowLayout {
             hoverEnabled: true
             anchors.fill: parent
 
-            enabled: root.appState.chosen_wallpaper !== "" && root.appState.chosen_monitor >= 0 && root.appState.chosen_mode !== ""
+            enabled: root.can_select_wallpaper
             onClicked: root.previewRequested()
 
             TextMetrics {
@@ -169,15 +180,7 @@ RowLayout {
 
             visible: preview_hover.hovered && !preview_button.enabled
 
-            text: {
-                if (root.appState.chosen_monitor < 0)
-                    return "Select a monitor";
-                if (root.appState.chosen_mode === "")
-                    return "Select a fit mode";
-                if (root.appState.chosen_wallpaper === "")
-                    return "Select a wallpaper";
-                return "";
-            }
+            text: root.selection_hint
 
             delay: 300
             timeout: 3000
@@ -222,9 +225,9 @@ RowLayout {
             id: confirm_button
             hoverEnabled: true
 
-            enabled: root.appState.chosen_wallpaper !== "" && root.appState.chosen_monitor >= 0 && root.appState.chosen_mode !== ""
+            enabled: root.can_select_wallpaper && !root.wallpaperService.applying
             onClicked: {
-                root.wallpaperService.apply(root.appState.chosen_utility, root.appState.chosen_monitor_name, root.appState.chosen_wallpaper, root.appState.chosen_mode);
+                root.wallpaperService.apply(root.appState.chosen_utility, root.appState.chosen_monitor_name, root.appState.chosen_wallpaper, root.appState.effective_mode);
             }
 
             implicitWidth: confirm_button_text.implicitWidth + 24
@@ -233,7 +236,7 @@ RowLayout {
             contentItem: Text {
                 id: confirm_button_text
 
-                text: "Confirm"
+                text: root.wallpaperService.applying ? "Applying…" : "Confirm"
                 color: root.theme.mainColor
 
                 font.family: root.theme.fontFamily
@@ -271,15 +274,7 @@ RowLayout {
 
             visible: confirm_hover.hovered && !confirm_button.enabled
 
-            text: {
-                if (root.appState.chosen_monitor < 0)
-                    return "Select a monitor";
-                if (root.appState.chosen_mode === "")
-                    return "Select a fit mode";
-                if (root.appState.chosen_wallpaper === "")
-                    return "Select a wallpaper";
-                return "";
-            }
+            text: root.wallpaperService.applying ? "Applying wallpaper…" : root.selection_hint
 
             delay: 300
             timeout: 3000
@@ -297,9 +292,9 @@ RowLayout {
             font.bold: true
 
             contentItem: Text {
-                text: preview_tooltip.text
+                text: confirm_tooltip.text
                 color: root.theme.mainColor
-                font: preview_tooltip.font
+                font: confirm_tooltip.font
                 horizontalAlignment: Text.AlignHCenter
             }
 
