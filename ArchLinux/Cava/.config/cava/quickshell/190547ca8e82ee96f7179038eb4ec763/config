@@ -1,0 +1,16 @@
+[general]
+bars = 16
+framerate = 30
+sleep_timer = 1
+[input]
+method = pipewire
+source = alsa_output.pci-0000_06_00.6.HiFi__Speaker__sink.monitor
+[output]
+method = raw
+raw_target = /dev/stdout
+data_format = ascii
+channels = mono
+mono_option = average
+ascii_max_range = 1000
+bar_delimiter = 59
+frame_delimiter = 10
