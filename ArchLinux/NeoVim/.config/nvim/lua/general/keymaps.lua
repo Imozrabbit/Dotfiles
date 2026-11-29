@@ -38,6 +38,23 @@ keymap.set("n", "<leader>m", function()
 	require("scripts.select-menu").run()
 end, { desc = "Select menu" })
 
+-- Macro Recording
+local function disable_recording_key()
+	vim.keymap.set("n", "q", "<Nop>")
+end
+disable_recording_key()
+vim.keymap.set("n", "<leader>q", "q", {
+	desc = "Record macro",
+})
+vim.api.nvim_create_autocmd("RecordingEnter", {
+	callback = function()
+		vim.keymap.del("n", "q")
+	end,
+})
+vim.api.nvim_create_autocmd("RecordingLeave", {
+	callback = disable_recording_key,
+})
+
 ---------------------------------------------------------------------------------------------------------------
 -----------------------                                LSP                              -----------------------
 ---------------------------------------------------------------------------------------------------------------
