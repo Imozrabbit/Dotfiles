@@ -52,6 +52,12 @@ hl.layer_rule({
 	animation = "slide",
 })
 
+-- Add blur for the lockscreen music display
+hl.layer_rule({
+	match = { namespace = "quickshell-command-center-lock-media" },
+	above_lock = 1,
+})
+
 -- Add blur for the popup notifications
 hl.layer_rule({
 	match = { namespace = "quickshell-command-center-toast" },
