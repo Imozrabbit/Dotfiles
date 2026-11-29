@@ -2,3 +2,7 @@
 /calendar/
 /.calendar-install.*/
 /calendar.update-rollback-*/
+
+# Client-only wallpaper switcher
+/wallpaper_switcher/
+/.wallpaper-switcher-update.*/
