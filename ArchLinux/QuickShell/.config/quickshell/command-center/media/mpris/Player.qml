@@ -51,6 +51,7 @@ QtObject {
     property var trackClock: null
     property var pausedSeekClock: null
     property var pendingSeek: null
+    property var cueSeek: null
     property var queuedSeek: null
 
     Component.onCompleted: root.previousTrackKey = root.trackKey
@@ -88,11 +89,17 @@ QtObject {
         return true;
     }
 
-    function seekMpd(target: real, onReady: var): bool {
-        if (root.pendingSeek) {
+    function seekMpd(target: real, onReady: var, maySeekCue = null): bool {
+        if (root.pendingSeek || root.cueSeek) {
             // Only the latest request matters while the relative base is unknown.
             root.queuedSeek = onReady;
             return true;
+        }
+        if (maySeekCue) {
+            if (!maySeekCue())
+                return false;
+            if (root.seekMpdCue(target, onReady, maySeekCue))
+                return true;
         }
         const current = root.readPosition();
         if (current < 0)
@@ -115,9 +122,44 @@ QtObject {
         return true;
     }
 
+    function seekMpdCue(target: real, onReady: var, maySeekCue: var): bool {
+        const component = Qt.createComponent("MpdSeekPosition.qml");
+        if (component.status !== Component.Ready)
+            return false;
+        const request = component.createObject(root, {
+            trackUrl: root.trackUrl,
+            trackId: String(root.nativePlayer.metadata?.["mpris:trackid"]),
+            destination: target,
+            maySeek: maySeekCue
+        });
+        if (!request)
+            return false;
+        root.cueSeek = request;
+        request.finished.connect(seconds => {
+            if (root.cueSeek !== request)
+                return;
+            const next = root.queuedSeek;
+            const fallback = request.fallbackAllowed;
+            root.clearSeek();
+            if (seconds >= 0 && seconds <= root.duration && !root.stopped) {
+                root.trackClock = null;
+                root.anchorPausedSeek(seconds, true);
+                root.positionResynced();
+            } else if (fallback && !next && maySeekCue()) {
+                root.seekMpd(target, onReady);
+            }
+            next?.();
+        });
+        request.start();
+        return true;
+    }
+
     function clearSeek(): void {
         seekTimeout.stop();
         root.pendingSeek = null;
+        const request = root.cueSeek;
+        root.cueSeek = null;
+        request?.destroy();
         root.queuedSeek = null;
     }
 
@@ -179,6 +221,8 @@ QtObject {
             }
         }
         function onPositionChanged() {
+            if (root.cueSeek)
+                return;
             const seconds = root.nativePlayer.position;
             const clock = root.trackClock;
             const seek = root.pendingSeek;

@@ -16,7 +16,10 @@ PanelWindow { // qmllint disable uncreatable-type
     property var titleFont: null
     property var artistFont: null
     property var lyricsFont: null
+    property var highlightedLyricsFont: null
+    property var highlightedLyricsTintStrength: null
     property var lyricsLineSpacing: null
+    property var lyricsFollowDelayMs: null
     property var turntableSecondsPerRotation: null
     property var turntableBaseTintStrength: null
     property string turntableDeckSvg: ""
@@ -25,7 +28,7 @@ PanelWindow { // qmllint disable uncreatable-type
     readonly property real cardHeight: content.implicitHeight
     readonly property real lyricSpace: content.lyricSpace
     signal actionRequested(var player, string action)
-    signal seekRequested(var player, var trackKey, real ratio)
+    signal seekRequested(var player, var trackKey, real ratio, bool lyricCue)
     signal volumeRequested(var player, real ratio)
 
     visible: root.controller.visible
@@ -71,7 +74,10 @@ PanelWindow { // qmllint disable uncreatable-type
         titleFont: root.titleFont
         artistFont: root.artistFont
         lyricsFont: root.lyricsFont
+        highlightedLyricsFont: root.highlightedLyricsFont
+        highlightedLyricsTintStrength: root.highlightedLyricsTintStrength
         lyricsLineSpacing: root.lyricsLineSpacing
+        lyricsFollowDelayMs: root.lyricsFollowDelayMs
         turntableSecondsPerRotation: root.turntableSecondsPerRotation
         turntableBaseTintStrength: root.turntableBaseTintStrength
         turntableDeckSvg: root.turntableDeckSvg
@@ -81,7 +87,7 @@ PanelWindow { // qmllint disable uncreatable-type
         onMoveRequested: (x, y) => root.controller.moveTo(x, y)
         onResizeRequested: (width, height) => root.controller.resizeTo(width, height)
         onActionRequested: (player, action) => root.actionRequested(player, action)
-        onSeekRequested: (player, trackKey, ratio) => root.seekRequested(player, trackKey, ratio)
+        onSeekRequested: (player, trackKey, ratio, lyricCue) => root.seekRequested(player, trackKey, ratio, lyricCue)
         onVolumeRequested: (player, ratio) => root.volumeRequested(player, ratio)
         onRemoveRequested: root.controller.remove()
     }

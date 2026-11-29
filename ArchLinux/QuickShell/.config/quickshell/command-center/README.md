@@ -217,16 +217,42 @@ You do not need to copy the whole example.
     "playPauseCooldown_ms": 200,
     "turntable_secondsPerRotation": 3.955,
     "turntable_baseTintStrength": 0.10,
+    "floatingMinimumWidth": null,
     "floatingBackgroundOpacity": null,
     "floating_backgroundBrightnessLimit": 0.25,
     "floating_volumeTintStrength": 0.2,
     "floating_cavaTintStrength": 0.2,
     "sourceNames": {},
-    "fontSizes": { "title": 14, "artist": 13, "lyrics": 14 },
+    "fontSizes": { "title": 14, "artist": 13, "lyrics": 14, "highlightedLyrics": 16 },
     "titleFont": { "family": "Atkinson Hyperlegible Next", "weight": "bold" },
     "artistFont": { "family": "Atkinson Hyperlegible Next", "weight": "normal" },
     "lyricsFont": { "family": "Atkinson Hyperlegible Next", "weight": "bold" },
-    "lyricsLineSpacing": 4
+    "highlightedLyricsFont": { "family": "Atkinson Hyperlegible Next", "weight": "bold" },
+    "highlightedLyricsTintStrength": 0.15,
+    "lyricsLineSpacing": 4,
+    "lyricsFollowDelay_ms": 5000,
+    "lockscreen": {
+      "monitor": null,
+      "lyricsAnchor": "center",
+      "lyricsPadding": { "top": 1, "right": 1, "bottom": 1, "left": 1 },
+      "lyricsOffset": { "x": 0, "y": 0 },
+      "lyricsAlignment": "right",
+      "lyricsViewportHeightPercent": 70,
+      "lyricsGaps": { "outer": 30, "inner": 41 },
+      "lyricsFont": { "family": "BigBlueTermPlus Nerd Font Mono", "weight": "normal", "size": 22 },
+      "highlightedLyricsFont": { "family": "BigBlueTermPlus Nerd Font Mono", "weight": "normal", "size": 24 },
+      "outerLyricsFont": { "family": null, "weight": null, "size": null },
+      "metadataAnchor": "center",
+      "metadataPadding": { "top": 1, "right": 1, "bottom": 1, "left": 1 },
+      "metadataOffset": { "x": 0, "y": 0 },
+      "metadataAlignment": "center",
+      "metadataWidth": 350,
+      "metadataOrder": [["artist"], ["title", "icon"]],
+      "metadataSpacing": { "items": 6, "rows": 3 },
+      "artistFont": { "family": "BigBlueTermPlus Nerd Font Mono", "weight": "normal", "size": 14 },
+      "titleFont": { "family": "BigBlueTermPlus Nerd Font Mono", "weight": "normal", "size": 17 },
+      "playbackIconSize": 17
+    }
   },
   "quickActions": [],
   "powerActions": [
@@ -366,32 +392,41 @@ Custom commands run through `/bin/sh` from the `command-center/` folder. Use tru
 
 ### Media and brightness
 
-- Swipe between sources or use **Ctrl+Left/Right** while media has focus. MPD/RMPC appears first; playback controls depend on player support. Stremio Shuffle and Repeat are disabled.
-- MPD cards show a turntable that spins during playback and pauses with the player. Play/pause buttons share a cooldown and may also wait for the player's state update.
-- **To desktop** creates a draggable copy on the focused screen, pinned to that source. Drag its bottom-right corner to resize; hover near the bottom edge to adjust player volume where supported. Stremio has no volume bar.
-- Floating MPD **Lyrics** cycles through **Off**, **One line**, and **Multi-line**. Timed `.lrc` files under `~/Music/lyrics/Apple Music` must match the relative paths of tracks under `~/Music/Apple Music`.
-- Right-click the brightness slider, or use the Menu key or **Shift+F10**, to select a controllable display. Built-in backlights use `brightnessctl`; external displays use `ddcutil`.
+- Swipe between sources or use **Ctrl+Left/Right** while media has focus. MPD/RMPC appears first; available playback controls depend on the player. Stremio Shuffle and Repeat are disabled.
+- **To desktop** creates a draggable, source-pinned copy on the focused screen. Resize from its bottom-right corner; hover near the bottom to adjust volume where supported. Stremio has no volume bar.
+- Floating MPD **Lyrics** cycles through **Off**, **One line**, and **Multi-line**, and is enabled when matching timed text loads. Place `.lrc` files under `~/Music/lyrics/Apple Music` with paths matching their tracks under `~/Music/Apple Music`. In multi-line mode, scrolling pauses following until the configured delay expires; clicking a seekable lyric seeks and resumes following.
+- Right-click the brightness slider, or use the Menu key or **Shift+F10**, to select a display. Built-in backlights use `brightnessctl`; external displays use `ddcutil`.
 
-Configure these keys under `media`; see [Full example](#full-example). Invalid values fall back to defaults. Changes apply live.
+The optional lock-screen overlay displays `mpd-mpris` metadata and timed lyrics without accepting input; Hyprlock handles authentication. Set `media.lockscreen.monitor` to an exact, case-sensitive output name (for example, `"DP-2"`) to opt in. It requires Hyprland with `above_lock` support, Hypridle 0.1.8+ owning `org.freedesktop.ScreenSaver` on the session bus, and Python 3 PyGObject (Arch: `python-gobject`). Add a layer rule for namespace `quickshell-command-center-lock-media` with `above_lock = 1`. You may also need to adjust your `quickshell-command-center-media-copy` rule to keep floating lyrics off while locked. Metadata remains when lyrics are unavailable; lyrics hide after 20 seconds paused or on stop.
 
-| Key | Accepted values and default |
+Configure these keys under `media`; see [Full example](#full-example) for defaults. Changes apply live; invalid values fall back to defaults.
+
+| Keys | Values and behavior |
 | --- | --- |
-| `cavaEnabled` | Boolean; `true`. |
-| `playPauseCooldown_ms` | Integer 0–1000 ms; `200`. Zero disables the fixed cooldown, not the state-update wait. |
-| `turntable_secondsPerRotation` | Number 0.1–60 seconds; `3.955`. |
-| `turntable_baseTintStrength` | Number 0–1; `0.10`. |
-| `floatingBackgroundOpacity` | Number 0–1; `null` inherits `colors.mediaSurface` alpha. |
-| `floating_backgroundBrightnessLimit` | Number 0–1; `0.25`. |
-| `floating_volumeTintStrength` | Number 0–1; `0.2`. |
-| `floating_cavaTintStrength` | Number 0–1; `0.2`. |
-| `sourceNames` | Desktop-entry ID to panel label map; `{}`. |
-| `fontSizes` | Whole pixels 1–32; `title: 14`, `artist: 13`, `lyrics: 14`. |
-| `titleFont`, `artistFont`, `lyricsFont` | Objects with `family` and `weight`; default family `Atkinson Hyperlegible Next`, weights `bold`, `normal`, `bold`, respectively. |
-| `lyricsLineSpacing` | Non-negative safe integer in logical pixels; `4`. |
+| `cavaEnabled` | Boolean. CAVA is optional; media controls work without it. Its generated config is `$XDG_CONFIG_HOME/cava/quickshell/<shell-id>/config`, separate from standalone `cava/config`. |
+| `playPauseCooldown_ms`, `turntable_secondsPerRotation` | Integer 0–1000 ms; number 0.1–60 seconds, respectively. Zero cooldown does not remove the player state-update wait. |
+| `turntable_baseTintStrength`, `floating_backgroundBrightnessLimit`, `floating_volumeTintStrength`, `floating_cavaTintStrength`, `highlightedLyricsTintStrength` | Numbers 0–1. Highlight tint affects the active lyric when artwork is available. |
+| `floatingMinimumWidth`, `floatingBackgroundOpacity` | Minimum width: safe whole logical px ≥ 92, or `null` for panel-based sizing; capped to the screen. Opacity: 0–1, or `null` to inherit `colors.mediaSurface` alpha. |
+| `sourceNames` | Desktop-entry ID to panel label map; floating cards have no source label. |
+| `fontSizes`, `titleFont`, `artistFont`, `lyricsFont`, `highlightedLyricsFont` | Sizes are whole logical px 1–32; fonts have `family` and `weight`. Highlighted settings style one-line lyrics and the active multi-line cue; other cues use lyric settings. |
+| `lyricsLineSpacing`, `lyricsFollowDelay_ms` | Non-negative safe integer logical px; integer 0–2147483647 ms, respectively. A zero delay resumes following when scrolling stops. |
 
-Font families must be installed (case-insensitive lookup); unavailable families fall back to the default text font. Weights accept names from `thin` through `black` (including `semibold`) or integers 1–1000. Font fields default independently; restart Quickshell after installing a font.
+Lock-screen keys below are under `media.lockscreen`. Lyrics and metadata have separate placement and styles; both default to center and can overlap.
 
-CAVA is optional: missing `cava` leaves ordinary media controls available. Its generated capture config is `$XDG_CONFIG_HOME/cava/quickshell/<shell-id>/config` (default `~/.config/cava/quickshell/<shell-id>/config`); it uses normal CAVA themes and shaders without replacing standalone `cava/config`.
+| Keys | Values and behavior |
+| --- | --- |
+| `monitor` | Output name or `null` to disable. A disconnected output stays disabled until connected. |
+| `lyricsAnchor`, `metadataAnchor` | `top left`, `top` (`top center`), `top right`, `left` (`center left`), `center`, `right` (`center right`), `bottom left`, `bottom` (`bottom center`), or `bottom right`. Case and whitespace are normalized; centered axes use the padded area's center. |
+| `lyricsPadding`, `metadataPadding` | Independent `top`, `right`, `bottom`, `left` finite values ≥ 1 logical px. If padding leaves less than 1 px on an axis, both edges on that axis revert to 1 px. |
+| `lyricsOffset`, `metadataOffset` | Signed finite `x`, `y` logical px after anchoring; positive moves right or down. Unclamped offsets can move content off-screen. |
+| `lyricsAlignment`, `metadataAlignment` | `left`, `right`, or `center` (`centered` alias). Lyrics align text within the viewport; metadata aligns each row within its box. |
+| `lyricsViewportHeightPercent` | Number > 0 and ≤ 100, relative to **half** the screen height: `70` means 35% of screen height. Width is at most half the screen or 540 logical px; dimensions fit the padded area. |
+| `lyricsGaps`, `metadataSpacing` | Finite logical px 0–`Number.MAX_SAFE_INTEGER`, including fractions. Lyrics use `outer` and `inner` gaps between entries; metadata uses `items` and `rows` gaps. |
+| `lyricsFont`, `highlightedLyricsFont`, `outerLyricsFont` | Separate lock-screen fonts with `family`, `weight`, `size`. The five lyric slots use outer, regular, highlighted, regular, outer styles. Omitted, null, or invalid outer fields inherit independently from `lyricsFont`, with inherited size 3 px smaller (minimum 1). |
+| `metadataWidth`, `metadataOrder` | Width is finite logical px ≥ 1, capped to padded width. Order is rows of `artist`, `title`, and `icon`, each at most once; omitted items are hidden and `[]` hides metadata only. |
+| `artistFont`, `titleFont`, `playbackIconSize` | Metadata fonts have `family`, `weight`, `size`; icon size is whole logical px 1–32. |
+
+Font sizes are whole logical px 1–32; weights accept names from `thin` through `black` or integers 1–1000. Install font families before use and restart Quickshell after installing a font.
 
 ## Controls and notifications
 
@@ -478,7 +513,7 @@ operation recovers.
 
 ### Stay awake
 
-The tile needs a systemd user unit named `idle-inhibit.service`. If you already have one, keep your existing setup. Otherwise, create `~/.config/systemd/user/idle-inhibit.service` with:
+The tile needs a systemd user unit named `idle-inhibit.service`. If you already have one, keep your existing setup. Otherwise, create a drop-in user systemd unit `~/.config/systemd/user/idle-inhibit.service` with:
 
 ```ini
 [Unit]

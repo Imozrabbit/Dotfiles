@@ -7,13 +7,18 @@ function tooltipText(value, fallback) {
 }
 
 function defaultMediaFontSizes() {
-    return { title: 14, artist: 13, lyrics: 14 };
+    return { title: 14, artist: 13, lyrics: 14, highlightedLyrics: 16 };
 }
 
 const defaultMediaFontFamily = "Atkinson Hyperlegible Next";
+const defaultLockscreenFontFamily = "BigBlueTermPlus Nerd Font Mono";
 
 function defaultLyricsFont() {
     return { family: defaultMediaFontFamily, weight: 700 };
+}
+
+function outerLyricsFontDefaults(adjacent) {
+    return { family: adjacent.family, weight: adjacent.weight, size: Math.max(1, adjacent.size - 3) };
 }
 
 const defaultTurntableSecondsPerRotation = 3.955;
@@ -21,8 +26,16 @@ const defaultTurntableBaseTintStrength = 0.10;
 const defaultFloatingBackgroundBrightnessLimit = 0.25;
 const defaultFloatingVolumeTintStrength = 0.2;
 const defaultFloatingCavaTintStrength = 0.2;
+const defaultHighlightedLyricsTintStrength = 0.15;
 const defaultLyricsLineSpacing = 4;
+const defaultLyricsFollowDelayMs = 5000;
 const defaultNotificationHeaderSpacing = 8;
+
+const lockscreenAnchors = [
+    "top left", "top", "top center", "top right",
+    "left", "center left", "center", "right", "center right",
+    "bottom left", "bottom", "bottom center", "bottom right"
+];
 
 const fontWeightNames = {
     thin: 100,
@@ -49,6 +62,26 @@ function mediaFontWeight(value, fallback) {
     return fallback;
 }
 
+function mediaName(value) {
+    if (typeof value !== "string" || /[\x00-\x1f\x7f]/.test(value))
+        return null;
+    const name = value.trim();
+    return name.length > 0 && name.length <= 256 ? name : null;
+}
+
+function isMediaFontSize(value) {
+    return Number.isSafeInteger(value) && value >= 1 && value <= 32;
+}
+
+function applyMediaFont(font, resolved) {
+    if (!isObject(font))
+        return;
+    resolved.family = mediaName(font.family) ?? resolved.family;
+    resolved.weight = mediaFontWeight(font.weight, resolved.weight);
+    if (resolved.size !== undefined && isMediaFontSize(font.size))
+        resolved.size = font.size;
+}
+
 function resolveFontFamily(requested, available, fallback) {
     const families = available && typeof available.length === "number" ? available : [];
     const find = name => {
@@ -65,7 +98,64 @@ function resolveFontFamily(requested, available, fallback) {
     return find(requested) || find(fallback);
 }
 
+function applyLockscreenPlacement(input, resolved, prefix) {
+    const anchorKey = prefix + "Anchor";
+    if (typeof input[anchorKey] === "string") {
+        const anchor = input[anchorKey].trim().toLowerCase().replace(/\s+/g, " ");
+        if (lockscreenAnchors.includes(anchor))
+            resolved[anchorKey] = anchor;
+    }
+    const paddingKey = prefix + "Padding";
+    if (isObject(input[paddingKey])) {
+        for (const side of Object.keys(resolved[paddingKey])) {
+            const value = input[paddingKey][side];
+            if (Number.isFinite(value) && value >= 1)
+                resolved[paddingKey][side] = value;
+        }
+    }
+    const offsetKey = prefix + "Offset";
+    if (isObject(input[offsetKey])) {
+        for (const axis of Object.keys(resolved[offsetKey])) {
+            const value = input[offsetKey][axis];
+            if (Number.isFinite(value))
+                resolved[offsetKey][axis] = value;
+        }
+    }
+    const alignmentKey = prefix + "Alignment";
+    const alignment = mediaName(input[alignmentKey])?.toLowerCase();
+    if (alignment === "centered")
+        resolved[alignmentKey] = "center";
+    else if (["left", "center", "right"].includes(alignment))
+        resolved[alignmentKey] = alignment;
+}
+
+function applyLockscreenSpacing(input, resolved) {
+    if (!isObject(input))
+        return;
+    for (const key of Object.keys(resolved)) {
+        const value = input[key];
+        if (Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER)
+            resolved[key] = value;
+    }
+}
+
+function resolveMetadataOrder(order) {
+    const unused = new Set(["artist", "title", "icon"]);
+    const rows = [];
+    for (const entry of order) {
+        if (!Array.isArray(entry))
+            continue;
+        const row = entry.filter(item => unused.delete(item));
+        if (row.length > 0)
+            rows.push(row);
+        if (unused.size === 0)
+            break;
+    }
+    return rows;
+}
+
 function resolveConfig(text, previous) {
+    const lockscreenLyricsFont = { family: defaultLockscreenFontFamily, weight: 400, size: 22 };
     const settings = {
         panel: { width: 300, height: 900 },
         toast: { width: 350, height: 0 },
@@ -76,6 +166,7 @@ function resolveConfig(text, previous) {
             playPauseCooldown_ms: 200,
             turntable_secondsPerRotation: defaultTurntableSecondsPerRotation,
             turntable_baseTintStrength: defaultTurntableBaseTintStrength,
+            floatingMinimumWidth: null,
             floatingBackgroundOpacity: null,
             floating_backgroundBrightnessLimit: defaultFloatingBackgroundBrightnessLimit,
             floating_volumeTintStrength: defaultFloatingVolumeTintStrength,
@@ -85,7 +176,32 @@ function resolveConfig(text, previous) {
             titleFont: { family: defaultMediaFontFamily, weight: 700 },
             artistFont: { family: defaultMediaFontFamily, weight: 400 },
             lyricsFont: defaultLyricsFont(),
-            lyricsLineSpacing: defaultLyricsLineSpacing
+            highlightedLyricsFont: defaultLyricsFont(),
+            highlightedLyricsTintStrength: defaultHighlightedLyricsTintStrength,
+            lyricsLineSpacing: defaultLyricsLineSpacing,
+            lyricsFollowDelay_ms: defaultLyricsFollowDelayMs,
+            lockscreen: {
+                monitor: null,
+                lyricsAnchor: "center",
+                lyricsPadding: { top: 1, right: 1, bottom: 1, left: 1 },
+                lyricsOffset: { x: 0, y: 0 },
+                lyricsAlignment: "right",
+                lyricsViewportHeightPercent: 70,
+                lyricsGaps: { outer: 30, inner: 41 },
+                lyricsFont: lockscreenLyricsFont,
+                highlightedLyricsFont: { family: defaultLockscreenFontFamily, weight: 400, size: 24 },
+                outerLyricsFont: outerLyricsFontDefaults(lockscreenLyricsFont),
+                metadataAnchor: "center",
+                metadataPadding: { top: 1, right: 1, bottom: 1, left: 1 },
+                metadataOffset: { x: 0, y: 0 },
+                metadataAlignment: "center",
+                metadataWidth: 350,
+                metadataOrder: [["artist"], ["title", "icon"]],
+                metadataSpacing: { items: 6, rows: 3 },
+                artistFont: { family: defaultLockscreenFontFamily, weight: 400, size: 14 },
+                titleFont: { family: defaultLockscreenFontFamily, weight: 400, size: 17 },
+                playbackIconSize: 17
+            }
         },
         padding: { left: 16, right: 16 },
         sections: [
@@ -161,6 +277,10 @@ function resolveConfig(text, previous) {
     const tintStrength = local.media?.turntable_baseTintStrength;
     if (Number.isFinite(tintStrength) && tintStrength >= 0 && tintStrength <= 1)
         settings.media.turntable_baseTintStrength = tintStrength;
+    const floatingWidth = local.media?.floatingMinimumWidth;
+    // Repeat and Lyrics need 68 px together, plus 12 px on each side.
+    if (Number.isSafeInteger(floatingWidth) && floatingWidth >= 92)
+        settings.media.floatingMinimumWidth = floatingWidth;
     const floatingOpacity = local.media?.floatingBackgroundOpacity;
     if (Number.isFinite(floatingOpacity) && floatingOpacity >= 0 && floatingOpacity <= 1)
         settings.media.floatingBackgroundOpacity = floatingOpacity;
@@ -188,23 +308,47 @@ function resolveConfig(text, previous) {
     if (isObject(fontSizes)) {
         for (const key of Object.keys(settings.media.fontSizes)) {
             const size = fontSizes[key];
-            if (Number.isSafeInteger(size) && size >= 1 && size <= 32)
+            if (isMediaFontSize(size))
                 settings.media.fontSizes[key] = size;
         }
     }
-    for (const key of ["titleFont", "artistFont", "lyricsFont"]) {
-        const font = local.media?.[key];
-        if (!isObject(font))
-            continue;
-        const resolved = settings.media[key];
-        if (typeof font.family === "string" && font.family.trim() !== "" && font.family.trim().length <= 256
-            && !/[\x00-\x1f\x7f]/.test(font.family))
-            resolved.family = font.family.trim();
-        resolved.weight = mediaFontWeight(font.weight, resolved.weight);
+    for (const key of ["titleFont", "artistFont", "lyricsFont", "highlightedLyricsFont"])
+        applyMediaFont(local.media?.[key], settings.media[key]);
+
+    const lockscreen = local.media?.lockscreen;
+    if (isObject(lockscreen)) {
+        const resolved = settings.media.lockscreen;
+        resolved.monitor = mediaName(lockscreen.monitor);
+        applyLockscreenPlacement(lockscreen, resolved, "lyrics");
+        const percent = lockscreen.lyricsViewportHeightPercent;
+        if (Number.isFinite(percent) && percent > 0 && percent <= 100)
+            resolved.lyricsViewportHeightPercent = percent;
+        applyLockscreenSpacing(lockscreen.lyricsGaps, resolved.lyricsGaps);
+        applyMediaFont(lockscreen.lyricsFont, resolved.lyricsFont);
+        applyMediaFont(lockscreen.highlightedLyricsFont, resolved.highlightedLyricsFont);
+        resolved.outerLyricsFont = outerLyricsFontDefaults(resolved.lyricsFont);
+        applyMediaFont(lockscreen.outerLyricsFont, resolved.outerLyricsFont);
+
+        applyLockscreenPlacement(lockscreen, resolved, "metadata");
+        applyLockscreenSpacing(lockscreen.metadataSpacing, resolved.metadataSpacing);
+        if (Number.isFinite(lockscreen.metadataWidth) && lockscreen.metadataWidth >= 1)
+            resolved.metadataWidth = lockscreen.metadataWidth;
+        if (Array.isArray(lockscreen.metadataOrder))
+            resolved.metadataOrder = resolveMetadataOrder(lockscreen.metadataOrder);
+        applyMediaFont(lockscreen.artistFont, resolved.artistFont);
+        applyMediaFont(lockscreen.titleFont, resolved.titleFont);
+        if (isMediaFontSize(lockscreen.playbackIconSize))
+            resolved.playbackIconSize = lockscreen.playbackIconSize;
     }
+    const lyricsTintStrength = local.media?.highlightedLyricsTintStrength;
+    if (Number.isFinite(lyricsTintStrength) && lyricsTintStrength >= 0 && lyricsTintStrength <= 1)
+        settings.media.highlightedLyricsTintStrength = lyricsTintStrength;
     const lyricsLineSpacing = local.media?.lyricsLineSpacing;
     if (Number.isSafeInteger(lyricsLineSpacing) && lyricsLineSpacing >= 0)
         settings.media.lyricsLineSpacing = lyricsLineSpacing;
+    const followDelay = local.media?.lyricsFollowDelay_ms;
+    if (Number.isInteger(followDelay) && followDelay >= 0 && followDelay <= 2147483647)
+        settings.media.lyricsFollowDelay_ms = followDelay;
     if (isObject(local.padding)) {
         const padding = Object.assign({}, settings.padding);
         for (const side of ["left", "right"]) {

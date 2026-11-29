@@ -25,7 +25,10 @@ Item {
     property var titleFont: null
     property var artistFont: null
     property var lyricsFont: null
+    property var highlightedLyricsFont: null
+    property var highlightedLyricsTintStrength: null
     property var lyricsLineSpacing: null
+    property var lyricsFollowDelayMs: null
     property var turntableSecondsPerRotation: null
     property var turntableBaseTintStrength: null
     property string turntableDeckSvg: ""
@@ -67,7 +70,7 @@ Item {
     signal repeatRequested
     signal lyricsRequested
     signal desktopRequested
-    signal seekRequested(var trackKey, real ratio)
+    signal seekRequested(var trackKey, real ratio, bool lyricCue)
 
     property color fallbackSurface: root.themeColors.mediaSurface
     property var backgroundBrightnessLimit: null
@@ -75,7 +78,26 @@ Item {
     readonly property var textSizes: root.fontSizes ?? root.defaultFontSizes
     readonly property var defaultLyricsFont: ConfigParser.defaultLyricsFont()
     property var installedFonts: Qt.fontFamilies()
-    readonly property string lyricsFontFamily: ConfigParser.resolveFontFamily(root.lyricsFont?.family ?? "", root.installedFonts, Theme.textFont)
+    readonly property font surroundingLyricFont: Qt.font({
+        family: ConfigParser.resolveFontFamily(root.lyricsFont?.family, root.installedFonts, Theme.textFont),
+        weight: root.lyricsFont?.weight ?? root.defaultLyricsFont.weight,
+        pixelSize: root.textSizes.lyrics ?? root.defaultFontSizes.lyrics
+    })
+    readonly property font activeLyricFont: Qt.font({
+        family: ConfigParser.resolveFontFamily(root.highlightedLyricsFont?.family, root.installedFonts, Theme.textFont),
+        weight: root.highlightedLyricsFont?.weight ?? root.defaultLyricsFont.weight,
+        pixelSize: root.textSizes.highlightedLyrics ?? root.defaultFontSizes.highlightedLyrics
+    })
+    readonly property color activeLyricColor: {
+        const base = Qt.color(root.themeColors.muted);
+        const artwork = root.floatingArtworkColor;
+        const strength = root.highlightedLyricsTintStrength ?? ConfigParser.defaultHighlightedLyricsTintStrength;
+        if (artwork.a === 0 || strength === 0)
+            return base;
+        // Blend toward a pale version of the hue so even maximum strength stays readable.
+        const paleArtwork = Qt.tint("#ffffff", Qt.alpha(artwork, 0.25));
+        return Qt.alpha(Qt.tint(Qt.alpha(base, 1), Qt.alpha(paleArtwork, strength)), base.a);
+    }
     readonly property real metadataX: cover.x + cover.width + 12
     readonly property real metadataWidth: Math.max(0, width - metadataX - 12)
     readonly property real sourceOverhang: root.floating ? 0 : (sourceLabel.height + 6) / 2
@@ -178,10 +200,22 @@ Item {
         id: toggle
         accentGlyph: false
 
+        TextMetrics {
+            id: glyphMetrics
+            text: toggle.glyph
+            font: (toggle.contentItem as Text).font
+            renderType: (toggle.contentItem as Text).renderType
+        }
+
         Rectangle {
             objectName: "mediaSelectedDot"
             visible: toggle.active
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: {
+                const label = toggle.contentItem;
+                const ink = glyphMetrics.tightBoundingRect;
+                const textLeft = label.x + (label.width - glyphMetrics.advanceWidth) / 2;
+                return textLeft + ink.x + (ink.width - width) / 2;
+            }
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 4
             width: 4
@@ -251,6 +285,7 @@ Item {
         sourceComponent: Vinyl.Turntable {
             objectName: "mediaTurntable"
             decodeSide: cover.decodeSide
+            trackDuration: root.floatingMpd ? (root.player?.duration ?? 0) : 0
             secondsPerRotation: root.turntableSecondsPerRotation ?? ConfigParser.defaultTurntableSecondsPerRotation
             baseTintStrength: root.turntableBaseTintStrength ?? ConfigParser.defaultTurntableBaseTintStrength
             deckSvg: root.turntableDeckSvg
@@ -305,6 +340,8 @@ Item {
         }
         width: Math.max(0, root.metadataX + root.metadataWidth - x - toggleInset)
         height: {
+            if (root.floating)
+                return singleLineHeight + root.titleArtistSpacing;
             const room = root.metadataBottom - y - root.titleArtistSpacing - artistText.singleLineHeight;
             return implicitHeight > Math.ceil(titleMetrics.height) && implicitHeight <= room ? Math.max(singleLineHeight, implicitHeight) : singleLineHeight;
         }
@@ -331,9 +368,12 @@ Item {
         objectName: "mediaArtist"
         readonly property real singleLineHeight: root.textSizes.artist > root.defaultFontSizes.artist || font.family !== Theme.textFont || font.weight !== Font.Normal ? Math.max(16, Math.ceil(artistMetrics.height)) : 16
         x: root.metadataX
-        y: titleText.y + titleText.height + root.titleArtistSpacing
+        // Keep the floating slot at the short-title position even when text wraps.
+        y: titleText.y + (root.floating ? titleText.singleLineHeight : titleText.height) + root.titleArtistSpacing
         width: root.metadataWidth
         height: {
+            if (root.floating)
+                return progress.y - y - root.minimumSeekSpacing;
             const room = root.metadataBottom - y;
             return implicitHeight > Math.ceil(artistMetrics.height) && implicitHeight <= room ? Math.max(singleLineHeight, implicitHeight) : singleLineHeight;
         }
@@ -388,10 +428,8 @@ Item {
         topPadding: anchors.bottomMargin + lyricBackground.anchors.topMargin
         visible: !root.multiLineLyrics && height > 0
         text: root.lyric
-        color: root.themeColors.muted
-        font.family: root.lyricsFontFamily
-        font.pixelSize: root.textSizes.lyrics
-        font.weight: root.lyricsFont?.weight ?? root.defaultLyricsFont.weight
+        color: root.activeLyricColor
+        font: root.activeLyricFont
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: implicitHeight > height ? Text.AlignTop : Text.AlignVCenter
         textFormat: Text.PlainText
@@ -400,7 +438,7 @@ Item {
 
         FontMetrics {
             id: lyricMetrics
-            font: lyricText.font
+            font: root.surroundingLyricFont
         }
     }
 
@@ -413,9 +451,16 @@ Item {
         sourceComponent: Desktop.LyricsViewport {
             lines: root.lyricLines
             lineIndex: root.lyricIndex
-            lyricFont: lyricText.font
-            lyricColor: lyricText.color
+            lyricFont: root.surroundingLyricFont
+            highlightedLyricFont: root.activeLyricFont
+            lyricColor: root.themeColors.muted
+            highlightedLyricColor: root.activeLyricColor
             lineSpacing: root.lyricsLineSpacing ?? ConfigParser.defaultLyricsLineSpacing
+            followDelayMs: root.lyricsFollowDelayMs ?? ConfigParser.defaultLyricsFollowDelayMs
+            seekable: root.active && root.playerCanSeek
+            trackKey: root.player?.trackKey ?? null
+            duration: root.player?.duration ?? 0
+            onSeekRequested: (trackKey, ratio) => root.seekRequested(trackKey, ratio, true)
         }
     }
 
@@ -464,7 +509,8 @@ Item {
         objectName: "mediaProgress"
         x: root.metadataX
         y: {
-            const closest = artistText.y + artistText.height + root.minimumSeekSpacing;
+            const artistHeight = root.floating ? artistText.singleLineHeight : artistText.height;
+            const closest = artistText.y + artistHeight + root.minimumSeekSpacing;
             const preferred = closest + 9 + root.titleTop - titleText.y;
             return Math.max(closest, Math.min(preferred, root.lastSeekY));
         }
@@ -477,7 +523,7 @@ Item {
         keyboardEnabled: !root.floating
         seekPlayer: root.player
         trackKey: root.player?.trackKey ?? null
-        onSeekRequested: ratio => root.seekRequested(root.player?.trackKey, ratio)
+        onSeekRequested: ratio => root.seekRequested(root.player?.trackKey, ratio, false)
         waveColor: root.accentColor
         waveOutlineColor: root.accentOutlineColor
         trackColor: root.themeColors.sliderTrack
@@ -589,7 +635,7 @@ Item {
         MediaToggle {
             objectName: "mediaLyricsToggle"
             visible: root.showLyricsButton
-            enabled: root.active && visible
+            enabled: root.active && visible && root.lyricLines.length > 0
             x: controls.positions[5]?.x ?? 0
             y: controls.positions[5]?.y ?? 0
             glyph: "󰨖"

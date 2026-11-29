@@ -9,20 +9,31 @@ Item {
     required property var lines
     required property int lineIndex
     required property font lyricFont
+    required property font highlightedLyricFont
     required property color lyricColor
+    required property color highlightedLyricColor
     required property real lineSpacing
+    required property int followDelayMs
+    required property bool seekable
+    required property var trackKey
+    required property real duration
+    signal seekRequested(var trackKey, real ratio)
 
-    onLineIndexChanged: Qt.callLater(view.followLine)
+    onLineIndexChanged: if (view.followPlayback)
+        Qt.callLater(view.centerLyric)
     onLyricFontChanged: view.recenterAfterLayout()
+    onHighlightedLyricFontChanged: view.recenterAfterLayout()
+    onTrackKeyChanged: {
+        view.pendingCenterIndex = -1;
+        view.recenterAfterLayout();
+    }
 
     ListView {
         id: view
         objectName: "mediaLyricsViewport"
         anchors.fill: parent
         model: root.lines
-        currentIndex: root.lineIndex
-        highlightFollowsCurrentItem: false
-        interactive: false
+        currentIndex: -1
         keyNavigationEnabled: false
         clip: true
         reuseItems: true
@@ -31,19 +42,23 @@ Item {
         topMargin: height / 2
         bottomMargin: height / 2
 
+        property bool followPlayback: true
+        property int pendingCenterIndex: -1
         property int followedIndex: -1
 
         function recenterAfterLayout(): void {
             followedIndex = -1;
-            Qt.callLater(followLine);
+            Qt.callLater(centerLyric);
         }
 
-        function followLine(): void {
+        function centerLyric(): void {
             scroll.stop();
-            if (count === 0)
+            if (!followPlayback || count === 0)
                 return;
+            const requestedIndex = pendingCenterIndex >= 0 ? pendingCenterIndex : root.lineIndex;
+            pendingCenterIndex = -1;
             forceLayout();
-            const index = Math.min(count - 1, Math.max(0, root.lineIndex));
+            const index = Math.min(count - 1, Math.max(0, requestedIndex));
             const next = followedIndex >= 0 && index === followedIndex + 1 ? itemAtIndex(index) : null;
             followedIndex = index;
             if (next) {
@@ -57,12 +72,31 @@ Item {
             positionViewAtIndex(index, ListView.Center);
         }
 
-        // Let resized or wrapped delegates finish layout before centering.
-        onModelChanged: recenterAfterLayout()
+        onModelChanged: {
+            pendingCenterIndex = -1;
+            recenterAfterLayout();
+        }
         onWidthChanged: recenterAfterLayout()
         onHeightChanged: recenterAfterLayout()
         onSpacingChanged: recenterAfterLayout()
+        onMovementStarted: {
+            followDelay.stop();
+            followPlayback = false;
+            pendingCenterIndex = -1;
+            scroll.stop();
+        }
+        onMovementEnded: if (!followPlayback)
+            followDelay.restart()
         Component.onCompleted: recenterAfterLayout()
+
+        Timer {
+            id: followDelay
+            interval: root.followDelayMs
+            onTriggered: {
+                view.followPlayback = true;
+                view.recenterAfterLayout();
+            }
+        }
 
         NumberAnimation {
             id: scroll
@@ -73,17 +107,48 @@ Item {
         }
 
         delegate: Text {
+            id: lyric
             required property int index
             required property var modelData
+            readonly property bool highlighted: index === root.lineIndex
+            readonly property real time: modelData.time
+            readonly property bool canJump: root.seekable && root.duration > 0 && text !== "" && Number.isFinite(time) && time < root.duration * 1000
 
             width: view.width
             text: modelData.text
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            font: root.lyricFont
-            color: root.lyricColor
-            opacity: index === root.lineIndex ? 1 : 0.55
+            font: lyric.highlighted ? root.highlightedLyricFont : root.lyricFont
+            color: lyric.highlighted ? root.highlightedLyricColor : root.lyricColor
+            opacity: lyric.highlighted ? 1 : 0.55
+            Accessible.role: canJump ? Accessible.Button : Accessible.StaticText
+            Accessible.name: text
+            Accessible.onPressAction: lyric.jump()
+
+            function jump(): void {
+                if (!lyric.canJump)
+                    return;
+                followDelay.stop();
+                view.followPlayback = true;
+                view.pendingCenterIndex = lyric.index;
+                view.recenterAfterLayout();
+                root.seekRequested(root.trackKey, Math.max(0, lyric.time) / (root.duration * 1000));
+            }
+
+            TapHandler {
+                enabled: lyric.canJump
+                acceptedButtons: Qt.LeftButton
+                gesturePolicy: TapHandler.DragThreshold
+                property var pressedTrack
+                property real pressedTime
+                onPressedChanged: if (pressed) {
+                    pressedTrack = root.trackKey;
+                    pressedTime = lyric.time;
+                }
+                onTapped: if (pressedTrack === root.trackKey && pressedTime === lyric.time)
+                    lyric.jump()
+            }
         }
 
         // Software rendering still shows clipped, readable lyrics.

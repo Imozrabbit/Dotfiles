@@ -8,6 +8,7 @@ Item {
     required property int decodeSide
     required property real secondsPerRotation
     required property real baseTintStrength
+    property real trackDuration: 0
     property string deckSvg: ""
     property color artworkColor: "transparent"
     property url artUrl
@@ -103,6 +104,11 @@ Item {
             source: root.tintedDeckSource()
             sourceSize: root.deckDecodeSize
             visible: status === Image.Ready
+        }
+
+        DurationMarkers {
+            duration: root.trackDuration
+            scale: stage.unit
         }
 
         Image {

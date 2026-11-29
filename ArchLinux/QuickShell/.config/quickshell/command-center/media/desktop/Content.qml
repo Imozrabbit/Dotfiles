@@ -17,7 +17,10 @@ Item {
     property var titleFont: null
     property var artistFont: null
     property var lyricsFont: null
+    property var highlightedLyricsFont: null
+    property var highlightedLyricsTintStrength: null
     property var lyricsLineSpacing: null
+    property var lyricsFollowDelayMs: null
     property var turntableSecondsPerRotation: null
     property var turntableBaseTintStrength: null
     property string turntableDeckSvg: ""
@@ -27,14 +30,14 @@ Item {
     property real availableHeight: Infinity
     property int lyricsMode: Media.MediaCard.LyricsOff
     property var lyricLines: []
-    readonly property var lyricsPlayer: root.active && root.lyricsMode !== Media.MediaCard.LyricsOff && card.showLyricsButton ? root.player : null
+    readonly property var lyricsPlayer: root.active && card.showLyricsButton ? root.player : null
     readonly property string lyricsTrackUrl: root.lyricsPlayer?.trackUrl ?? ""
     readonly property real lyricSpace: card.lyricSpace
     property point dragOrigin: Qt.point(0, 0)
     signal moveRequested(real x, real y)
     signal resizeRequested(real width, real height)
     signal actionRequested(var player, string action)
-    signal seekRequested(var player, var trackKey, real ratio)
+    signal seekRequested(var player, var trackKey, real ratio, bool lyricCue)
     signal volumeRequested(var player, real ratio)
     signal removeRequested
 
@@ -48,7 +51,7 @@ Item {
 
     LyricClock {
         id: lyrics
-        player: root.visible ? root.lyricsPlayer : null
+        player: root.visible && root.lyricsMode !== Media.MediaCard.LyricsOff ? root.lyricsPlayer : null
         lines: root.lyricLines
     }
 
@@ -88,7 +91,10 @@ Item {
         titleFont: root.titleFont
         artistFont: root.artistFont
         lyricsFont: root.lyricsFont
+        highlightedLyricsFont: root.highlightedLyricsFont
+        highlightedLyricsTintStrength: root.highlightedLyricsTintStrength
         lyricsLineSpacing: root.lyricsLineSpacing
+        lyricsFollowDelayMs: root.lyricsFollowDelayMs
         turntableSecondsPerRotation: root.turntableSecondsPerRotation
         turntableBaseTintStrength: root.turntableBaseTintStrength
         turntableDeckSvg: root.turntableDeckSvg
@@ -104,7 +110,7 @@ Item {
         onShuffleRequested: root.actionRequested(player, "shuffle")
         onRepeatRequested: root.actionRequested(player, "repeat")
         onLyricsRequested: root.lyricsMode = root.lyricsMode === Media.MediaCard.MultiLine ? Media.MediaCard.LyricsOff : root.lyricsMode + 1
-        onSeekRequested: (trackKey, ratio) => root.seekRequested(player, trackKey, ratio)
+        onSeekRequested: (trackKey, ratio, lyricCue) => root.seekRequested(player, trackKey, ratio, lyricCue)
         onDesktopRequested: root.removeRequested()
     }
 

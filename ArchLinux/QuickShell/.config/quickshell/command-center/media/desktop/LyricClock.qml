@@ -40,7 +40,7 @@ QtObject {
         if (!player || root.lines.length === 0 || !player.trackUrl)
             return;
         // Keep the scheduler usable without the Quickshell socket plugin.
-        const reader = Qt.createComponent("MpdSeekPosition.qml");
+        const reader = Qt.createComponent("../mpris/MpdSeekPosition.qml");
         if (reader.status !== Component.Ready)
             return;
         const track = player.trackKey;

@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import "../media/mpris" as Media
 import "../media/desktop" as Desktop
+import "../media/lockscreen" as LockMedia
 import "../media/visualizer" as Visualizer
 import "../notifications/history" as History
 import "../notifications/toasts" as Toasts
@@ -194,6 +195,18 @@ PanelWindow { // qmllint disable uncreatable-type
         desktopPlayer: desktopCopy.visible ? desktopCopy.player : null
     }
 
+    Loader {
+        id: lockMedia
+        readonly property var settings: root.settings.media.lockscreen
+        readonly property ShellScreen targetScreen: Quickshell.screens.find(screen => screen.name === lockMedia.settings.monitor) ?? null
+        active: lockMedia.targetScreen !== null && !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+        sourceComponent: LockMedia.Surface {
+            players: mediaControl.players
+            settings: lockMedia.settings
+            targetScreen: lockMedia.targetScreen
+        }
+    }
+
     FileView {
         id: deckFile
         path: Qt.resolvedUrl("../assets/turntable/deck.svg").toString()
@@ -205,7 +218,7 @@ PanelWindow { // qmllint disable uncreatable-type
         players: mediaControl.players
         screens: Quickshell.screens
         // A recreated layer surface has no configured width until the compositor responds.
-        requestedWidth: Math.min(root.settings.panel.width, desktopCopy.screen?.width ?? root.settings.panel.width) - root.settings.padding.left - root.settings.padding.right
+        requestedWidth: root.settings.media.floatingMinimumWidth ?? (Math.min(root.settings.panel.width, desktopCopy.screen?.width ?? root.settings.panel.width) - root.settings.padding.left - root.settings.padding.right)
         cardHeight: desktopSurface.cardHeight
         lyricSpace: desktopSurface.lyricSpace
         onRememberedSizeChanged: windowState.desktopMediaSize = rememberedSize
@@ -222,14 +235,17 @@ PanelWindow { // qmllint disable uncreatable-type
         titleFont: root.settings.media.titleFont
         artistFont: root.settings.media.artistFont
         lyricsFont: root.settings.media.lyricsFont
+        highlightedLyricsFont: root.settings.media.highlightedLyricsFont
+        highlightedLyricsTintStrength: root.settings.media.highlightedLyricsTintStrength
         lyricsLineSpacing: root.settings.media.lyricsLineSpacing
+        lyricsFollowDelayMs: root.settings.media.lyricsFollowDelay_ms
         turntableSecondsPerRotation: root.settings.media.turntable_secondsPerRotation
         turntableBaseTintStrength: root.settings.media.turntable_baseTintStrength
         turntableDeckSvg: deckFile.text()
         spectrumLevels: cavaSpectrum.levels
         cavaTintStrength: root.settings.media.floating_cavaTintStrength
         onActionRequested: (player, action) => mediaControl.perform(player, action)
-        onSeekRequested: (player, trackKey, ratio) => mediaControl.seek(player, trackKey, ratio)
+        onSeekRequested: (player, trackKey, ratio, lyricCue) => mediaControl.seek(player, trackKey, ratio, lyricCue)
         onVolumeRequested: (player, ratio) => {
             if (desktopCopy.visible && desktopCopy.player === player)
                 mediaControl.setVolume(player, ratio);

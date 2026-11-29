@@ -41,12 +41,14 @@ Scope {
         return true;
     }
 
-    function seek(player: var, trackKey: var, ratio: var): bool {
+    function seek(player: var, trackKey: var, ratio: var, lyricCue = false): bool {
         if (!root.isCurrent(player) || player.trackKey !== trackKey || !player.canSeek || typeof ratio !== "number" || !Number.isFinite(ratio))
             return false;
         const target = Math.max(0, Math.min(1, ratio)) * player.duration;
-        if (player.desktopEntry === "mpd-mpris")
-            return player.seekMpd(target, () => root.seek(player, trackKey, ratio));
+        if (player.desktopEntry === "mpd-mpris") {
+            const maySeekCue = lyricCue ? () => root.desktopPlayer === player && player.trackKey === trackKey && player.canSeek && !player.stopped : null;
+            return player.seekMpd(target, () => root.seek(player, trackKey, ratio, lyricCue), maySeekCue);
+        }
         player.nativePlayer.position = target;
         return true;
     }
