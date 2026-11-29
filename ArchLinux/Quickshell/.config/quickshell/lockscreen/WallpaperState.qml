@@ -16,13 +16,18 @@ QtObject {
         } catch (error) {
             console.warn("Lockscreen wallpaper state is invalid:", error);
         }
-        outputs = parsed.outputs && typeof parsed.outputs === "object" ? parsed.outputs : ({});
+        const outputMap = isObject(parsed) ? parsed.outputs : null;
+        outputs = isObject(outputMap) ? outputMap : ({});
         version += 1;
+    }
+
+    function isObject(value) {
+        return value !== null && typeof value === "object" && !Array.isArray(value);
     }
 
     function outputFor(screenName) {
         const output = outputs[String(screenName || "")];
-        return output && typeof output === "object" ? output : null;
+        return isObject(output) ? output : null;
     }
 
     function pathFor(screenName) {
@@ -32,7 +37,7 @@ QtObject {
 
     function fillModeFor(screenName) {
         const output = outputFor(screenName);
-        const mode = output ? String(output.mode || "fit").toLowerCase() : "fit";
+        const mode = output && typeof output.mode === "string" ? output.mode.toLowerCase() : "fit";
 
         if (mode === "stretch")
             return Image.Stretch;

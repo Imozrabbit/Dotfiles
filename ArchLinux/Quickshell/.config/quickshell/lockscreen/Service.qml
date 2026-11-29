@@ -16,23 +16,19 @@ Item {
     readonly property string fingerprintPamPath: "/etc/pam.d/" + fingerprintPamConfig
     readonly property bool lockOnStart: Quickshell.env("QUICKSHELL_LOCK_ON_START") === "1"
     readonly property int maxFingerprintCycles: 3
-    readonly property int maxFingerprintErrorRetries: 2
 
     property bool lockRequested: false
-    property bool pendingSessionLock: false
     property bool startupLockPending: lockOnStart
+    property string passwordPamState: "checking"
+    property string fingerprintPamState: "checking"
     property bool authenticatingPassword: false
     property bool fingerprintAuthenticating: false
-    property bool fingerprintPamConfigured: false
+    property bool fingerprintProbeRequested: false
     property bool fingerprintEnrolled: false
-    property bool fingerprintCycleExhausted: false
-    property bool fingerprintDisabled: false
-    property bool fingerprintCycleInProgress: false
+    property bool fingerprintNeedsRetry: false
     property bool suspending: false
     property bool restartFingerprintAfterResume: false
     property int fingerprintCyclesStarted: 0
-    property int fingerprintErrorRetries: 0
-    property bool passwordPamConfigured: false
     property bool previewVisible: false
     property string enteredPassword: ""
     property string pendingPassword: ""
@@ -41,21 +37,35 @@ Item {
     property int failedAttempts: 0
     property string lastEvent: "init"
     property string lastEventAt: ""
-    property bool strandedLock: false
-    property bool strandedLockResolved: false
+    property string strandedLockState: "waiting"
 
     readonly property bool locked: lockRequested || sessionLock.locked || sessionLock.secure
+    readonly property bool pendingSessionLock: lockRequested && !sessionLock.locked && !sessionLock.secure
+    readonly property int realScreens: realScreenCount()
+    readonly property bool canAuthenticate: lockRequested && sessionLock.secure && !suspending
     readonly property bool authenticating: authenticatingPassword || fingerprintAuthenticating
-    readonly property bool fingerprintConfigured: fingerprintPamConfigured && fingerprintEnrolled
-    readonly property bool fingerprintRetryEnabled: fingerprintConfigured && fingerprintCycleExhausted && !fingerprintDisabled && fingerprintCyclesStarted < maxFingerprintCycles
+    readonly property bool passwordPamConfigured: passwordPamState === "ready"
+    readonly property bool passwordInputEnabled: canAuthenticate && passwordPamConfigured
+    readonly property bool fingerprintPamConfigured: fingerprintPamState === "ready"
+    readonly property bool fingerprintConfigured: fingerprintPamConfigured && fingerprintEnrolled && (!lockRequested || fingerprintProbeRequested)
+    readonly property bool fingerprintDisabled: fingerprintCyclesStarted >= maxFingerprintCycles && !fingerprintAuthenticating
+    readonly property bool fingerprintStartAllowed: canAuthenticate && fingerprintConfigured && !fingerprintAuthenticating && !fingerprintDisabled && !restartFingerprintAfterResume && !fingerprintResumeTimer.running
+    readonly property bool fingerprintRetryEnabled: fingerprintStartAllowed && fingerprintNeedsRetry
+    readonly property bool recoveringStrandedLock: strandedLockState === "recovering" || strandedLockState === "unconfirmed"
 
     Theme {
-        id: theme
+        id: lockTheme
     }
 
     WallpaperState {
         id: wallpapers
-        fallbackPath: theme.fallbackWallpaper
+        fallbackPath: lockTheme.fallbackWallpaper
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+        enabled: (sessionLock.locked && root.realScreens > 0) || root.previewVisible
     }
 
     function screenName(screen) {
@@ -75,92 +85,72 @@ Item {
         return count;
     }
 
-    function hasRealScreen() {
-        return realScreenCount() > 0;
-    }
-
-    function queueSessionLock() {
-        pendingSessionLock = true;
-        if (!sessionLockStabilizeTimer.running)
-            logEvent("lock-pending: screen-stabilizing");
-        sessionLockStabilizeTimer.restart();
-        if (!pendingSessionLockTimer.running)
-            pendingSessionLockTimer.start();
-    }
-
     function requestSessionLock() {
-        if (!lockRequested || sessionLock.locked || sessionLock.secure)
+        if (!pendingSessionLock || !passwordPamConfigured)
             return;
-        if (sessionLockStabilizeTimer.running)
-            return;
-        if (!hasRealScreen()) {
-            if (!pendingSessionLock || lastEvent !== "lock-pending: no-real-screen")
+        if (realScreens === 0) {
+            if (lastEvent !== "lock-pending: no-real-screen")
                 logEvent("lock-pending: no-real-screen");
-            pendingSessionLock = true;
-            if (!pendingSessionLockTimer.running)
-                pendingSessionLockTimer.start();
             return;
         }
 
-        pendingSessionLock = false;
-        pendingSessionLockTimer.stop();
+        logEvent("lock-requested");
         sessionLock.locked = true;
+        if (lockRequested && !sessionLock.locked && !sessionLock.secure)
+            rejectLockRequest("compositor request failed");
     }
 
-    function checkStrandedLock() {
-        if (strandedLockResolved || strandedLockCheckProc.running)
+    function advanceLock() {
+        if (!passwordPamConfigured)
             return;
-        if (locked || lockRequested) {
-            strandedLockResolved = true;
-            return;
+        if (startupLockPending) {
+            startupLockPending = false;
+            beginLock();
         }
-        strandedLockCheckProc.running = true;
+        if (pendingSessionLock) {
+            requestSessionLock();
+        } else if (realScreens > 0 && !locked && strandedLockState === "waiting") {
+            strandedLockState = "checking";
+            strandedLockCheckProc.running = true;
+        }
     }
 
-    function applyStrandedLockState(raw) {
-        let monitors;
-        try {
-            monitors = JSON.parse(String(raw || ""));
-        } catch (error) {
-            return false;
-        }
-        if (!Array.isArray(monitors) || monitors.length === 0)
-            return false;
-
-        let hasLock = false;
-        let hasReadableMonitor = false;
-        for (let i = 0; i < monitors.length; i++) {
-            const blockers = Array.isArray(monitors[i].solitaryBlockedBy) ? monitors[i].solitaryBlockedBy : [];
-            if (blockers.indexOf("LOCK") >= 0)
-                hasLock = true;
-            if (blockers.indexOf("WORKSPACE") < 0)
-                hasReadableMonitor = true;
-        }
-
-        if (!hasLock && !hasReadableMonitor)
-            return false;
-
-        strandedLockResolved = true;
-        strandedLock = hasLock && !locked && !lockRequested;
-        recoverStrandedLock();
-        return true;
-    }
-
-    function recoverStrandedLock() {
-        if (!strandedLock || locked || !passwordPamConfigured)
+    function handleStrandedLockCheck(result) {
+        if (strandedLockState !== "checking")
             return;
-        strandedLock = false;
+        if (result === "false") {
+            strandedLockState = "resolved";
+            return;
+        }
+        if (result !== "true" || !passwordPamConfigured || realScreens === 0) {
+            strandedLockState = "unresolved";
+            logEvent("lock-stranded: could not check or recover lock");
+            return;
+        }
+        strandedLockState = "recovering";
         logEvent("lock-stranded: recovering");
+        strandedLockConfirmTimer.start();
         beginLock();
     }
 
-    function refreshFingerprintStatus() {
-        if (!fingerprintPamConfigured) {
-            fingerprintEnrolled = false;
-            return;
+    function rejectLockRequest(reason) {
+        lockRequested = false;
+        resetAuthenticationState();
+        if (recoveringStrandedLock) {
+            strandedLockConfirmTimer.stop();
+            strandedLockState = "unresolved";
+            logEvent("lock-stranded: " + reason);
+        } else {
+            logEvent("lock-denied: " + reason);
         }
-        if (!fingerprintCheckProc.running)
-            fingerprintCheckProc.running = true;
+    }
+
+    function startFingerprintProbe() {
+        if (!lockRequested || !fingerprintPamConfigured || fingerprintProbeRequested || fingerprintCheckProc.running)
+            return;
+        fingerprintEnrolled = false;
+        fingerprintProbeRequested = true;
+        fingerprintCheckProc.running = true;
     }
 
     function logEvent(event) {
@@ -169,51 +159,61 @@ Item {
         console.log("quickshell lock " + lastEventAt + " " + event);
     }
 
-    function resetAuthenticationState() {
+    function cancelPasswordAttempt() {
+        authenticatingPassword = false;
         enteredPassword = "";
         pendingPassword = "";
-        failureMessage = "";
-        fingerprintMessage = "";
-        failedAttempts = 0;
-        fingerprintCycleExhausted = false;
-        fingerprintDisabled = false;
-        fingerprintCycleInProgress = false;
-        fingerprintCyclesStarted = 0;
-        fingerprintErrorRetries = 0;
-        authenticatingPassword = false;
-        fingerprintAuthenticating = false;
-        fingerprintErrorRetryTimer.stop();
         if (passwordPam.active)
             passwordPam.abort();
+    }
+
+    function cancelFingerprintAttempt() {
+        fingerprintPauseNoticeTimer.stop();
+        if (fingerprintAuthenticating) {
+            fingerprintAuthenticating = false;
+            fingerprintCyclesStarted -= 1;
+        }
         if (fingerprintPam.active)
             fingerprintPam.abort();
     }
 
+    function resetAuthenticationState() {
+        cancelPasswordAttempt();
+        cancelFingerprintAttempt();
+        fingerprintResumeTimer.stop();
+        restartFingerprintAfterResume = false;
+        fingerprintProbeRequested = false;
+        failureMessage = "";
+        fingerprintMessage = "";
+        failedAttempts = 0;
+        fingerprintNeedsRetry = false;
+        fingerprintCyclesStarted = 0;
+    }
+
     function beginLock() {
-        if (!passwordPamConfigured) {
+        if (passwordPamState === "unavailable") {
             logEvent("lock-denied: missing-pam");
-            return false;
+            return "missing-pam";
         }
+        if (locked)
+            return "ok";
 
         resetAuthenticationState();
+        previewVisible = false;
         lockRequested = true;
-        logEvent("lock-requested");
-        queueSessionLock();
-        Qt.callLater(refreshFingerprintStatus);
-        return true;
+        if (passwordPamConfigured)
+            requestSessionLock();
+        else
+            logEvent("lock-pending: checking-pam");
+        startFingerprintProbe();
+        return "ok";
     }
 
     function finishUnlock() {
-        if (!locked && !lockRequested)
+        if (!canAuthenticate)
             return;
         lockRequested = false;
-        pendingSessionLock = false;
-        sessionLockStabilizeTimer.stop();
-        pendingSessionLockTimer.stop();
         resetAuthenticationState();
-        fingerprintResumeTimer.stop();
-        suspending = false;
-        restartFingerprintAfterResume = false;
         sessionLock.locked = false;
         logEvent("unlocked");
         if (!unlockSessionProc.running)
@@ -222,149 +222,98 @@ Item {
 
     function submitPassword(value) {
         const password = String(value || "");
-        if (!lockRequested || authenticatingPassword || password.length === 0)
+        if (!passwordInputEnabled || authenticatingPassword || password.length === 0)
             return;
         pendingPassword = password;
         failureMessage = "";
         authenticatingPassword = true;
 
-        if (!passwordPam.start()) {
-            handlePasswordFailure();
-            return;
-        }
-        Qt.callLater(respondToPasswordPrompt);
+        // start() can deliver completed(Error) before returning false.
+        if (!passwordPam.start() && authenticatingPassword)
+            handlePasswordFinished(PamResult.Error);
     }
 
     function respondToPasswordPrompt() {
-        if (!authenticatingPassword || !passwordPam.active || !passwordPam.responseRequired)
+        if (!passwordInputEnabled || !authenticatingPassword || !passwordPam.responseRequired || pendingPassword.length === 0)
             return;
-        passwordPam.respond(pendingPassword);
+        const password = pendingPassword;
         pendingPassword = "";
+        passwordPam.respond(password);
     }
 
-    function handlePasswordFailure() {
-        if (!lockRequested)
+    function handlePasswordFinished(result) {
+        if (!authenticatingPassword || !passwordInputEnabled)
             return;
         authenticatingPassword = false;
         enteredPassword = "";
         pendingPassword = "";
-        failedAttempts += 1;
-        failureMessage = "Authentication failed (" + failedAttempts + ")";
-    }
-
-    function startFingerprint() {
-        if (suspending || !lockRequested || !sessionLock.secure || !fingerprintConfigured)
-            return;
-        if (fingerprintPam.active || fingerprintAuthenticating)
-            return;
-        if (fingerprintCycleExhausted)
-            return;
-        if (fingerprintDisabled || fingerprintCyclesStarted >= maxFingerprintCycles) {
-            fingerprintDisabled = true;
-            fingerprintMessage = "Fingerprint disabled — enter password";
-            return;
-        }
-
-        fingerprintCyclesStarted += 1;
-        fingerprintCycleInProgress = true;
-        fingerprintCycleExhausted = false;
-        fingerprintMessage = "";
-        fingerprintAuthenticating = true;
-        if (!fingerprintPam.start()) {
-            fingerprintAuthenticating = false;
-            fingerprintCycleInProgress = false;
-            fingerprintCyclesStarted = Math.max(0, fingerprintCyclesStarted - 1);
-            fingerprintCycleExhausted = true;
-            fingerprintMessage = "Fingerprint unavailable — tap icon to retry";
-        }
-    }
-
-    function retryFingerprint() {
-        if (fingerprintRetryEnabled) {
-            fingerprintErrorRetries = 0;
-            fingerprintCycleExhausted = false;
-            startFingerprint();
-        }
-    }
-
-    function updateFingerprintFailure() {
-        const remaining = maxFingerprintCycles - fingerprintCyclesStarted;
-        if (remaining <= 0) {
-            fingerprintDisabled = true;
-            fingerprintMessage = "Fingerprint disabled — enter password";
-        } else {
-            fingerprintMessage = "Fingerprint failed — tap icon to retry (" + remaining + " remaining)";
-        }
-    }
-
-    function handleFingerprintFinished(result) {
-        fingerprintAuthenticating = false;
-        const wasInProgress = fingerprintCycleInProgress;
-        fingerprintCycleInProgress = false;
-        if (!lockRequested)
-            return;
-        if (suspending)
-            return;
         if (result === PamResult.Success) {
             finishUnlock();
             return;
         }
         if (result === PamResult.Error) {
-            if (wasInProgress)
-                fingerprintCyclesStarted = Math.max(0, fingerprintCyclesStarted - 1);
-            if (fingerprintErrorRetries < maxFingerprintErrorRetries) {
-                fingerprintErrorRetries += 1;
-                fingerprintCycleExhausted = false;
-                fingerprintMessage = "";
-                fingerprintErrorRetryTimer.restart();
-            } else {
-                fingerprintCycleExhausted = true;
-                fingerprintMessage = "Fingerprint unavailable — tap icon to retry";
-            }
+            failureMessage = "Password authentication unavailable";
             return;
         }
-        fingerprintCycleExhausted = true;
-        updateFingerprintFailure();
+        failedAttempts += 1;
+        failureMessage = "Authentication failed (" + failedAttempts + ")";
+    }
+
+    function startFingerprint() {
+        if (!fingerprintStartAllowed || fingerprintNeedsRetry)
+            return;
+
+        fingerprintPauseNoticeTimer.stop();
+        fingerprintCyclesStarted += 1;
+        fingerprintMessage = "";
+        fingerprintAuthenticating = true;
+        if (!fingerprintPam.start() && fingerprintAuthenticating)
+            handleFingerprintFinished(PamResult.Error);
+    }
+
+    function retryFingerprint() {
+        if (fingerprintRetryEnabled) {
+            fingerprintNeedsRetry = false;
+            startFingerprint();
+        }
+    }
+
+    function handleFingerprintFinished(result) {
+        if (!fingerprintAuthenticating || !canAuthenticate || !fingerprintConfigured)
+            return;
+        fingerprintAuthenticating = false;
+        if (result === PamResult.Success) {
+            finishUnlock();
+            return;
+        }
+        fingerprintNeedsRetry = true;
+        if (result === PamResult.Error) {
+            fingerprintCyclesStarted -= 1;
+            fingerprintPauseNoticeTimer.restart();
+            return;
+        }
+        const remaining = maxFingerprintCycles - fingerprintCyclesStarted;
+        fingerprintMessage = remaining > 0 ? "Fingerprint failed — tap icon to retry (" + remaining + " remaining)" : "Fingerprint disabled — enter password";
     }
 
     function prepareSuspend() {
         if (suspending)
             return;
         suspending = true;
-        restartFingerprintAfterResume = true;
         fingerprintResumeTimer.stop();
-        fingerprintErrorRetryTimer.stop();
-
-        if (passwordPam.active)
-            passwordPam.abort();
-        authenticatingPassword = false;
-        enteredPassword = "";
-        pendingPassword = "";
-
-        const interrupted = fingerprintCycleInProgress || fingerprintPam.active;
-        if (fingerprintPam.active)
-            fingerprintPam.abort();
-        fingerprintAuthenticating = false;
-        fingerprintCycleInProgress = false;
-
-        if (interrupted) {
-            fingerprintCyclesStarted = Math.max(0, fingerprintCyclesStarted - 1);
-            fingerprintCycleExhausted = false;
-            fingerprintMessage = "";
-        }
+        cancelPasswordAttempt();
+        cancelFingerprintAttempt();
         logEvent("fingerprint-paused");
     }
 
     function resumeAfterSuspend() {
         if (!suspending)
             return;
+        restartFingerprintAfterResume = lockRequested;
         suspending = false;
-        fingerprintErrorRetries = 0;
         logEvent("fingerprint-resume-requested");
-        if (restartFingerprintAfterResume && lockRequested && sessionLock.secure)
+        if (lockRequested && sessionLock.secure)
             fingerprintResumeTimer.restart();
-        else if (!lockRequested)
-            restartFingerprintAfterResume = false;
     }
 
     WlSessionLock {
@@ -373,55 +322,49 @@ Item {
 
         onSecureStateChanged: {
             root.logEvent("secure=" + secure);
-            if (secure) {
-                root.pendingSessionLock = false;
-                sessionLockStabilizeTimer.stop();
-                pendingSessionLockTimer.stop();
-                if (root.suspending)
-                    return;
-                if (root.restartFingerprintAfterResume)
-                    fingerprintResumeTimer.restart();
-                else
-                    root.startFingerprint();
+            if (!secure) {
+                root.cancelPasswordAttempt();
+                root.cancelFingerprintAttempt();
+                return;
             }
+            if (root.recoveringStrandedLock)
+                root.logEvent("lock-stranded: recovered");
+            strandedLockConfirmTimer.stop();
+            root.strandedLockState = "resolved";
+            if (root.suspending)
+                return;
+            if (root.restartFingerprintAfterResume)
+                fingerprintResumeTimer.restart();
+            else
+                Qt.callLater(root.startFingerprint);
         }
 
         onLockStateChanged: {
             root.logEvent("session-locked=" + locked);
-            if (locked) {
-                root.pendingSessionLock = false;
-                sessionLockStabilizeTimer.stop();
-                pendingSessionLockTimer.stop();
-            }
-            if (!locked && root.lockRequested) {
-                root.lockRequested = false;
-                root.pendingSessionLock = false;
-                sessionLockStabilizeTimer.stop();
-                pendingSessionLockTimer.stop();
-                root.resetAuthenticationState();
-                fingerprintResumeTimer.stop();
-                root.suspending = false;
-                root.restartFingerprintAfterResume = false;
-            }
+            if (!locked && root.lockRequested)
+                root.rejectLockRequest("compositor ended lock");
         }
 
         WlSessionLockSurface {
             id: lockSurface
-            color: theme.background
+            color: lockTheme.background
 
             LockView {
                 anchors.fill: parent
-                theme: theme
+                theme: lockTheme
+                currentTime: clock.date
                 wallpaperPath: wallpapers.pathFor(root.screenName(lockSurface.screen))
+                wallpaperFallbackPath: wallpapers.fallbackPath
                 wallpaperVersion: wallpapers.version
                 wallpaperFillMode: wallpapers.fillModeFor(root.screenName(lockSurface.screen))
                 fingerprintConfigured: root.fingerprintConfigured
                 fingerprintAuthenticating: root.fingerprintAuthenticating
                 fingerprintRetryEnabled: root.fingerprintRetryEnabled
-                fingerprintMessage: root.fingerprintMessage
+                showFingerprintPauseNotice: root.fingerprintRetryEnabled && fingerprintPauseNoticeTimer.running
+                fingerprintMessage: root.fingerprintConfigured ? root.fingerprintMessage : ""
                 authenticatingPassword: root.authenticatingPassword
-                failureMessage: root.failureMessage
-                inputEnabled: root.lockRequested
+                failureMessage: root.passwordPamConfigured ? root.failureMessage : "Password authentication unavailable"
+                inputEnabled: root.passwordInputEnabled
                 loadBackground: root.locked
                 passwordText: root.enteredPassword
                 onPasswordTextEdited: function (password) {
@@ -448,18 +391,21 @@ Item {
         color: "transparent"
         WlrLayershell.namespace: "quickshell-lock-preview"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
 
-        LockView {
+        Loader {
             anchors.fill: parent
-            theme: theme
-            wallpaperPath: wallpapers.pathFor(root.screenName(previewWindow.screen))
-            wallpaperVersion: wallpapers.version
-            wallpaperFillMode: wallpapers.fillModeFor(root.screenName(previewWindow.screen))
-            fingerprintConfigured: root.fingerprintConfigured
-            inputEnabled: false
-            loadBackground: root.previewVisible
+            active: root.previewVisible
+            sourceComponent: LockView {
+                theme: lockTheme
+                currentTime: clock.date
+                wallpaperPath: wallpapers.pathFor(root.screenName(previewWindow.screen))
+                wallpaperFallbackPath: wallpapers.fallbackPath
+                wallpaperVersion: wallpapers.version
+                wallpaperFillMode: wallpapers.fillModeFor(root.screenName(previewWindow.screen))
+                fingerprintConfigured: root.fingerprintConfigured
+                inputEnabled: false
+            }
         }
 
         MouseArea {
@@ -476,14 +422,7 @@ Item {
 
         onResponseRequiredChanged: root.respondToPasswordPrompt()
         onCompleted: function (result) {
-            root.authenticatingPassword = false;
-            root.pendingPassword = "";
-            if (!root.lockRequested || root.suspending)
-                return;
-            if (result === PamResult.Success)
-                root.finishUnlock();
-            else
-                root.handlePasswordFailure();
+            root.handlePasswordFinished(result);
         }
     }
 
@@ -498,30 +437,37 @@ Item {
 
     Process {
         id: fingerprintCheckProc
-        command: ["fprintd-list", root.userName]
+        command: ["timeout", "--kill-after=1s", "3s", "fprintd-list", root.userName]
         stdout: StdioCollector {
             id: fingerprintCheckStdout
             waitForEnd: true
         }
         onExited: function (exitCode) {
-            root.fingerprintEnrolled = exitCode === 0 && String(fingerprintCheckStdout.text || "").toLowerCase().indexOf("finger") >= 0;
-            if (root.lockRequested && sessionLock.secure && root.fingerprintConfigured)
-                root.startFingerprint();
-            else if (!root.fingerprintConfigured && fingerprintPam.active)
-                fingerprintPam.abort();
+            if (!root.fingerprintProbeRequested)
+                return;
+            root.fingerprintEnrolled = exitCode === 0 && /^[ \t]*- #\d+: (?:left|right)-(?:thumb|(?:index|middle|ring|little)-finger)[ \t]*\r?$/m.test(fingerprintCheckStdout.text);
+            root.startFingerprint();
+        }
+        onRunningChanged: {
+            // A probe from a previous lock may still be exiting when a new lock is requested.
+            if (!running && !root.fingerprintProbeRequested)
+                Qt.callLater(root.startFingerprintProbe);
         }
     }
 
     Process {
         id: strandedLockCheckProc
-        command: ["hyprctl", "-j", "monitors"]
+        command: ["timeout", "--kill-after=1s", "2s", "hyprctl", "locked"]
         stdout: StdioCollector {
             id: strandedLockCheckStdout
             waitForEnd: true
         }
         onExited: function (exitCode) {
-            if (exitCode === 0)
-                root.applyStrandedLockState(strandedLockCheckStdout.text);
+            root.handleStrandedLockCheck(exitCode === 0 ? strandedLockCheckStdout.text.trim() : "");
+        }
+        onRunningChanged: {
+            if (!running)
+                root.handleStrandedLockCheck("");
         }
     }
 
@@ -535,69 +481,39 @@ Item {
         interval: 1000
         repeat: false
         onTriggered: {
-            if (root.suspending || !root.lockRequested || !sessionLock.secure)
-                return;
-            root.restartFingerprintAfterResume = false;
-            root.logEvent("fingerprint-resumed");
-            root.startFingerprint();
+            if (root.restartFingerprintAfterResume) {
+                root.restartFingerprintAfterResume = false;
+                root.logEvent("fingerprint-resumed");
+            }
+            Qt.callLater(root.startFingerprint); // The one-shot timer notifies runningChanged after triggered.
         }
     }
 
     Timer {
-        id: fingerprintErrorRetryTimer
-        interval: 1000
+        id: fingerprintPauseNoticeTimer
+        interval: 2000
         repeat: false
-        onTriggered: root.startFingerprint()
     }
 
     Timer {
-        id: sessionLockStabilizeTimer
-        interval: 500
+        id: strandedLockConfirmTimer
+        interval: 6000
         repeat: false
-        onTriggered: root.requestSessionLock()
-    }
-
-    Timer {
-        id: pendingSessionLockTimer
-        interval: 100
-        repeat: true
-        onTriggered: root.requestSessionLock()
-    }
-
-    Timer {
-        id: strandedLockRetryTimer
-        interval: 500
-        repeat: true
-        readonly property int budget: 20
-        property int remaining: budget
-        running: !root.strandedLockResolved && remaining > 0
-
-        function rearm() {
-            if (!root.strandedLockResolved)
-                remaining = budget;
-        }
-
         onTriggered: {
-            remaining -= 1;
-            root.checkStrandedLock();
+            // An unconfirmed request can still become secure; never cancel it here.
+            root.strandedLockState = "unconfirmed";
+            root.logEvent("lock-stranded: secure confirmation timed out");
         }
     }
 
-    Connections {
-        target: Quickshell
-        function onScreensChanged() {
-            root.requestSessionLock();
-            strandedLockRetryTimer.rearm();
-            root.checkStrandedLock();
-        }
-    }
+    onRealScreensChanged: Qt.callLater(advanceLock)
 
     FileView {
         path: root.passwordPamPath
         watchChanges: true
         printErrors: false
-        onLoaded: root.passwordPamConfigured = true
-        onLoadFailed: root.passwordPamConfigured = false
+        onLoaded: root.passwordPamState = "ready"
+        onLoadFailed: root.passwordPamState = "unavailable"
         onFileChanged: reload()
     }
 
@@ -605,39 +521,39 @@ Item {
         path: root.fingerprintPamPath
         watchChanges: true
         printErrors: false
-        onLoaded: {
-            root.fingerprintPamConfigured = true;
-            root.refreshFingerprintStatus();
-        }
-        onLoadFailed: {
-            root.fingerprintPamConfigured = false;
-            root.fingerprintEnrolled = false;
-        }
+        onLoaded: root.fingerprintPamState = "ready"
+        onLoadFailed: root.fingerprintPamState = "unavailable"
         onFileChanged: reload()
     }
 
-    onPasswordPamConfiguredChanged: {
-        if (!passwordPamConfigured)
+    onPasswordPamStateChanged: {
+        if (passwordPamState === "ready") {
+            Qt.callLater(advanceLock);
             return;
-        strandedLock = false;
-        strandedLockResolved = false;
-        strandedLockRetryTimer.rearm();
-        checkStrandedLock();
-        if (startupLockPending) {
-            startupLockPending = false;
-            beginLock();
         }
+        cancelPasswordAttempt();
+        failureMessage = "";
+        if (pendingSessionLock)
+            rejectLockRequest("missing-pam");
+        else if (lockRequested)
+            logEvent("password-pam-unavailable");
+    }
+
+    onFingerprintPamStateChanged: {
+        if (fingerprintPamState === "ready") {
+            Qt.callLater(startFingerprintProbe);
+            return;
+        }
+        fingerprintProbeRequested = false;
+        fingerprintEnrolled = false;
+        cancelFingerprintAttempt();
     }
 
     IpcHandler {
         target: "lock"
 
         function lock(): string {
-            if (!root.passwordPamConfigured)
-                return "missing-pam";
-            if (!root.locked && !root.beginLock())
-                return "failed";
-            return "ok";
+            return root.beginLock();
         }
 
         function isLocked(): string {
@@ -651,20 +567,24 @@ Item {
                 pending: root.pendingSessionLock,
                 sessionLocked: sessionLock.locked,
                 secure: sessionLock.secure,
-                realScreens: root.realScreenCount(),
+                realScreens: root.realScreens,
                 passwordPam: root.passwordPamConfigured,
+                passwordPamState: root.passwordPamState,
+                fingerprintPamState: root.fingerprintPamState,
                 fingerprint: root.fingerprintConfigured,
                 fingerprintCycles: root.fingerprintCyclesStarted,
                 fingerprintDisabled: root.fingerprintDisabled,
                 suspending: root.suspending,
                 authenticating: root.authenticating,
+                recovery: root.strandedLockState,
                 lastEvent: root.lastEvent,
                 lastEventAt: root.lastEventAt
             });
         }
 
         function preview(): string {
-            root.refreshFingerprintStatus();
+            if (root.locked)
+                return "locked";
             root.previewVisible = true;
             return "ok";
         }

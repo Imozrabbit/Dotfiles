@@ -7,12 +7,15 @@ Item {
     id: root
 
     required property Theme theme
+    required property date currentTime
+    required property string wallpaperFallbackPath
     property string wallpaperPath: ""
     property int wallpaperVersion: 0
     property int wallpaperFillMode: Image.PreserveAspectFit
     property bool fingerprintConfigured: false
     property bool fingerprintAuthenticating: false
     property bool fingerprintRetryEnabled: false
+    property bool showFingerprintPauseNotice: false
     property string fingerprintMessage: ""
     property bool authenticatingPassword: false
     property string failureMessage: ""
@@ -20,8 +23,9 @@ Item {
     property bool loadBackground: true
     property string passwordText: ""
     property bool syncingPasswordText: false
-    property date currentTime: new Date()
+    property bool wallpaperLoadFailed: false
 
+    readonly property string wallpaperSource: loadBackground ? fileUrl(wallpaperPath) : ""
     readonly property string placeholderText: "Enter Password"
     readonly property int fieldFontSize: theme.fieldFontSize
     readonly property int passwordDotFontSize: Math.round(theme.headingSize * 1)
@@ -30,15 +34,14 @@ Item {
     readonly property real passwordDotScale: dotMetrics.advanceWidth > 0 ? Math.min(1, (passwordInput.width - 4) / dotMetrics.advanceWidth) : 1
     readonly property bool showPasswordCursor: inputEnabled && !authenticatingPassword && failureMessage.length === 0
     readonly property bool errorState: failureMessage.length > 0
-    readonly property string statusMessage: failureMessage.length > 0 ? failureMessage : fingerprintMessage
+    readonly property string statusErrorMessage: failureMessage || fingerprintMessage
+    readonly property string statusMessage: statusErrorMessage || (showFingerprintPauseNotice ? "Fingerprint scan paused — tap icon to retry" : "")
     readonly property string greetingText: greetingForHour(currentTime.getHours())
     readonly property string authenticationPrompt: {
         if (authenticatingPassword)
             return "Verifying password...";
         if (fingerprintAuthenticating)
             return "Scanning fingerprint...";
-        if (fingerprintConfigured && fingerprintMessage.length === 0)
-            return "Touch fingerprint sensor or enter your password";
         return "Enter your password";
     }
 
@@ -55,7 +58,8 @@ Item {
     }
 
     function forcePasswordFocus() {
-        passwordInput.forceActiveFocus();
+        if (inputEnabled)
+            passwordInput.forceActiveFocus();
     }
 
     function greetingForHour(hour) {
@@ -68,13 +72,6 @@ Item {
         return "Good evening";
     }
 
-    function updateClock() {
-        const now = new Date();
-        currentTime = now;
-        clockTimer.interval = Math.max(1000, 60000 - now.getSeconds() * 1000 - now.getMilliseconds());
-        clockTimer.restart();
-    }
-
     function syncPasswordText() {
         if (passwordInput.text === passwordText)
             return;
@@ -84,13 +81,13 @@ Item {
     }
 
     onPasswordTextChanged: syncPasswordText()
+    onWallpaperSourceChanged: wallpaperLoadFailed = false
     onInputEnabledChanged: {
         if (inputEnabled)
             Qt.callLater(forcePasswordFocus);
     }
     Component.onCompleted: {
         syncPasswordText();
-        updateClock();
         if (inputEnabled)
             Qt.callLater(forcePasswordFocus);
     }
@@ -103,12 +100,6 @@ Item {
         text: "●".repeat(passwordInput.text.length)
     }
 
-    Timer {
-        id: clockTimer
-        repeat: false
-        onTriggered: root.updateClock()
-    }
-
     Rectangle {
         anchors.fill: parent
         color: root.theme.background
@@ -116,19 +107,29 @@ Item {
         Image {
             id: wallpaper
             anchors.fill: parent
-            source: root.loadBackground ? root.fileUrl(root.wallpaperPath) : ""
+            visible: false
+            source: {
+                if (!root.loadBackground)
+                    return "";
+                return root.wallpaperLoadFailed ? root.fileUrl(root.wallpaperFallbackPath) : root.wallpaperSource;
+            }
             fillMode: root.wallpaperFillMode
             asynchronous: true
             cache: false
             sourceSize.width: width
             sourceSize.height: height
+            onStatusChanged: {
+                if (status === Image.Error && !root.wallpaperLoadFailed && root.wallpaperFallbackPath.length > 0 && root.wallpaperPath !== root.wallpaperFallbackPath)
+                    root.wallpaperLoadFailed = true;
+            }
         }
 
         MultiEffect {
             anchors.fill: wallpaper
             source: wallpaper
+            visible: wallpaper.status === Image.Ready
             autoPaddingEnabled: false
-            blurEnabled: root.loadBackground && wallpaper.status === Image.Ready
+            blurEnabled: true
             blur: 0.5
             blurMax: 40
             blurMultiplier: 1
@@ -262,7 +263,7 @@ Item {
                         horizontalAlignment: TextInput.AlignHCenter
                         activeFocusOnPress: true
                         clip: true
-                        enabled: root.inputEnabled && !root.authenticatingPassword
+                        enabled: root.inputEnabled
                         readOnly: root.authenticatingPassword
                         echoMode: TextInput.Password
                         passwordCharacter: "\u25CF"
@@ -289,6 +290,8 @@ Item {
                         }
 
                         onAccepted: {
+                            if (!root.inputEnabled || root.authenticatingPassword)
+                                return;
                             const submitted = root.passwordText;
                             root.passwordTextEdited("");
                             if (submitted.length > 0)
@@ -352,7 +355,7 @@ Item {
             width: Math.min(parent.width - 32, 560)
             visible: root.statusMessage.length > 0
             text: root.statusMessage
-            color: root.theme.urgent
+            color: root.statusErrorMessage.length > 0 ? root.theme.urgent : root.theme.foreground
             font.family: root.theme.proseFontFamily
             font.pixelSize: 15
             horizontalAlignment: Text.AlignHCenter
