@@ -1,102 +1,70 @@
 # Calendar
 
-Desktop calendar for **Quickshell and Hyprland on Linux**, with Week, Month and 14-day
-Agenda views, recurring events, reminders and holiday labels. Use local calendars,
-read-only calendar files/links, or editable online calendars through CalDAV.
+Desktop calendar for **Quickshell and Hyprland on Linux**, with Week, Month and 14-day Agenda views, recurring events, reminders, holidays and CalDAV.
 
 ## Requirements
 
-- **Linux x86_64**, **Quickshell**, **Hyprland**, **Qt 6** and **Python 3.11+**.
-- pimsync for online calendars; `notify-send` and a desktop notification service for reminders.
-- Compatible system libraries and fonts: see [exact requirements](docs/installation.md#requirements).
-
-Install Python first. On Arch Linux, the installer can offer other missing runtime
-packages with your approval. No client compilation or third-party Python packages are needed.
-**The supplied archive does not run on every Linux distribution**; the installer checks compatibility.
+Requires **Linux x86_64**, **Quickshell**, **Hyprland**, **Qt 6**, **Python 3.11+** and compatible native libraries. Install Python first; on Arch, the installer offers other missing packages with approval. Online calendars need pimsync; reminders need `notify-send` and a notification service. The archive is not compatible with every distribution; see [exact requirements and fonts](docs/installation.md#requirements).
 
 ## Install
 
-Examples below use **0.1.4**. Use the filenames of the release you downloaded.
-
-Download the `.tar.gz` archive and matching `.sha256` file from a
-[Calendar-specific GitHub Release](https://github.com/Imozrabbit/Dotfiles/releases).
-Do not use Dotfiles' unrelated latest release or a standalone install script from `master`.
-
-Put both files in one folder and open a terminal there.
-**Only extract packages from a trusted publisher:** checksums detect changed downloads,
-not publisher compromise. Use a new temporary directory outside the install target.
-Run commands one at a time; continue only if each succeeds and the checksum reports **OK**:
+Download the archive and matching `.sha256` together from a trusted [Calendar GitHub release](https://github.com/Imozrabbit/Dotfiles/releases), not Dotfiles' unrelated latest release or a standalone script. Checksums detect changed downloads, not publisher compromise. In their directory, run as your user (not sudo);
+use matching filenames for your release and a new private directory outside the target:
 
 ```sh
-sha256sum -c calendar-v0.1.4-linux-x86_64.tar.gz.sha256
-mkdir -m 700 calendar-install
-tar -xzf calendar-v0.1.4-linux-x86_64.tar.gz -C calendar-install
-sh calendar-install/calendar/install.sh --archive "$PWD/calendar-v0.1.4-linux-x86_64.tar.gz"
+sha256sum -c calendar-v0.1.5-linux-x86_64.tar.gz.sha256 &&
+mkdir -m 700 calendar-install &&
+tar -xzf calendar-v0.1.5-linux-x86_64.tar.gz -C calendar-install &&
+sh calendar-install/calendar/install.sh --archive "$PWD/calendar-v0.1.5-linux-x86_64.tar.gz"
 ```
 
-This installs to `~/.config/quickshell/calendar` with no calendars. It does not launch
-Calendar, start services or edit Hyprland. Existing calendar data is not reset.
-**If existing data or settings block installation, stop and review the warning—do not delete them.**
-For Git-based installations, updates, confirmation or rollback, use the
-[installation guide](docs/installation.md).
+Installs empty to `~/.config/quickshell/calendar` without launching Calendar, starting services or editing Hyprland. If existing data or settings block installation, stop and review the warning; **do not delete them**. For installations inside a checkout, see [Git checkouts](docs/installation.md#git-checkouts).
+
+## Update
+
+For release-installed copies, run the installed updater from a terminal in your active desktop session:
+
+```sh
+sh "$HOME/.config/quickshell/calendar/update.sh"
+```
+
+Open Calendar and check events, sync and reminders ([run commands](#run)). Confirm to remove the previous code:
+
+```sh
+sh "$HOME/.config/quickshell/calendar/update.sh" --confirm
+```
+
+Or, before confirmation, restore previous code and owned services:
+
+```sh
+sh "$HOME/.config/quickshell/calendar/update.sh" --rollback
+```
+
+Updates and rollback preserve current calendar data; rollback does not undo server changes. If an update or rollback fails, keep data and recovery files and review the message.
+
+For **0.1** or **0.1.1**, follow [older updater recovery](docs/installation.md#older-updater-recovery). Before updating **0.1.2** or **0.1.3** to **0.1.4 or newer**, install `libarchive.so.13` (`libarchive` on Arch); those updaters do not check for it. See the [installation guide](docs/installation.md#update) for exceptional cases.
 
 ## Run
 
 Start Calendar:
 
 ```sh
-quickshell -c "$HOME/.config/quickshell/calendar"
+quickshell --path "$HOME/.config/quickshell/calendar"
 ```
 
 Show or hide its window while it is running:
 
 ```sh
-quickshell -c "$HOME/.config/quickshell/calendar" ipc call calendar toggle
+quickshell --path "$HOME/.config/quickshell/calendar" ipc call calendar toggle
 ```
 
-Use the toggle command instead of starting a second instance. Add these commands to
-your startup/keyboard-shortcut settings yourself if wanted; the installer does not do it.
+Use toggle instead of starting a second instance; configure startup and shortcuts yourself.
 
-## Your first calendar and event
+## Usage notes
 
-1. Open the settings gear (**Manage calendars**) → **New calendar**.
-2. Enter a name, a unique ID such as `work-calendar`, and a color. Choose **local**, then **Save**.
-3. Click the calendar-plus icon beside **Today** to open **New event**.
-4. Choose your calendar, enter a title and dates/times, then **Create**. Repetition and
-   reminders are available in the same form.
-
-The ID is an internal name that stays fixed when you rename the calendar. Imported files
-and URL subscriptions are read-only; creating events requires a local or synced calendar.
-**Editing or deleting a recurring event affects the whole series.** Reminders work only
-while this Quickshell configuration runs, even if its window/calendar is hidden.
-
-- Choose Week (**週**), Month (**月**) or Agenda (**程**); navigate with arrows or **Today**.
-- Click an event to select it; double-click for details or conflict review.
-- Scroll normally to move through a view; hold **Ctrl** while scrolling to zoom.
-- Click a calendar name in the main window's list to show or hide its events.
-
-### Color presets
-
-In **Manage calendars**, click the color square to pick a swatch. Enter `#rrggbb`
-or `#aarrggbb` (alpha first) and click **Save as preset** to keep it. Right-click a
-swatch and choose **Remove preset** to remove it. Preset changes save immediately;
-use **Save** to apply a color to the calendar.
-
-### Appearance overrides
-
-In **0.1.4** or later, add `~/.config/quickshell/calendar-local.json` beside
-`calendar/` to change colors, fonts, window size and opacity, spacing or view defaults.
-Most changes apply live; the default view takes effect on restart.
-Start with the [full default config](docs/appearance.md#complete-defaults).
-
-### ZIP backup and restore
-
-In **0.1.4** or later, open **Manage calendars → Export** to back up your calendars,
-or **Import** to preview and restore a ZIP. For ID collisions, rename the incoming
-calendar or skip it. See the [ZIP backup and restore guide](docs/export.md).
-
-**ZIPs are unencrypted** and can contain private events, subscription links and CalDAV
-passwords. Keep them private and import only backups you trust.
+- Add a calendar using the settings gear. Imported files and subscriptions are read-only; editing or deleting a recurring event affects the whole series.
+- Reminders need Calendar running, even with its window hidden; missed deadlines are skipped, not replayed. **Urgent** requests critical notifications for editable events; the notification service controls display and Do Not Disturb. Urgency is device-only, not included in CalDAV or ZIP backups. Loading can defer reminders or fall back to normal urgency with a warning; failed sends are not retried. See [reminder delivery](docs/development.md#reminder-delivery).
+- [ZIP backups](docs/export.md) are **unencrypted** and may contain private events, links and CalDAV passwords. Keep them private and import only trusted backups.
 
 ## Guides
 
@@ -104,8 +72,8 @@ passwords. Keep them private and import only backups you trust.
 - [Subscribe to an online calendar link](docs/subscriptions.md).
 - [Connect an editable CalDAV calendar](docs/maintenance.md#panel-added-caldav).
 - [Conversion, removal and recovery](docs/maintenance.md)—read before changing a connection or deleting data.
-- [Conversion walkthrough](docs/conversion-testing.md)—optional; disposable calendars only.
-- [Development, recurrence rules and reminder limits](docs/development.md).
+- [Appearance overrides](docs/appearance.md#complete-defaults).
+- [Development and recurrence rules](docs/development.md).
 
 ## Roadmap
 
@@ -127,3 +95,9 @@ passwords. Keep them private and import only backups you trust.
 - [x] Live appearance overrides.
 - [x] Portable ZIP export for profiles, original event data and connection settings.
 - [x] ZIP import with offline preview, rename/skip for ID collisions and CalDAV conflict review.
+
+### Implemented for 0.1.5
+
+- [x] Per-reminder urgency for editable events.
+- [x] Centered reminder warnings.
+- [x] ZIP toolbar and file picker refinements.

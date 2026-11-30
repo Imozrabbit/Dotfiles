@@ -14,6 +14,11 @@ QtObject {
     readonly property string signature: JSON.stringify([masters, calendarService.systemTimezone])
     readonly property bool queryPending: activeId.length > 0
     readonly property string errorMessage: [queryError, notificationError].filter(text => text.length > 0).join("; ")
+    readonly property var urgencyStore: root.calendarService.reminderUrgency
+    readonly property bool urgencyReady: root.urgencyStore?.ready === true
+    readonly property bool urgencyLoading: !!root.urgencyStore && !root.urgencyReady && !root.urgencyStore.loadError
+    readonly property string urgencyWarning: root.urgencyStore?.loadError || root.urgencyWaitExpired ? "Urgency settings unavailable; reminders may not be urgent." : ""
+    property bool urgencyWaitExpired: false
     property string queryError: ""
     property string notificationError: ""
     property var sourceSnapshots: new Map()
@@ -141,17 +146,25 @@ QtObject {
             return;
         while (root.queue.length > 0) {
             const row = root.queue[0];
-            root.queue = root.queue.slice(1);
-            const current = root.now();
-            if (row.atMs > current || current - row.atMs > 5000 || root.sourceSnapshots.get(Schedule.masterKey(row.calendarId, row.masterUid)) !== row.source)
-                continue;
+            const ageMs = root.now() - row.atMs;
             const calendar = root.calendarService.calendars.find(item => item.id === row.calendarId && item.ready);
-            if (!calendar)
+            if (!calendar || ageMs < 0 || ageMs > 5000 || root.sourceSnapshots.get(Schedule.masterKey(row.calendarId, row.masterUid)) !== row.source) {
+                root.queue = root.queue.slice(1);
                 continue;
+            }
+            const waitingForUrgency = calendar.writable && root.urgencyLoading;
+            if (waitingForUrgency && ageMs < 2000)
+                return;
+            root.queue = root.queue.slice(1);
+            if (waitingForUrgency)
+                root.urgencyWaitExpired = true;
             const body = [calendar.name, Qt.formatDateTime(new Date(row.startMs), row.allDay ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm"), row.location || ""].filter(text => String(text).trim().length > 0).map(text => Schedule.escapeMarkup(String(text).slice(0, 500))).join("\n");
             root.sending = row;
             root.sendTimedOut = false;
-            root.sender.command = [root.notifySendPath, "--app-name=Calendar", "--icon=office-calendar", "--", String(row.title || "Untitled").slice(0, 200), body];
+            const command = [root.notifySendPath, "--app-name=Calendar", "--icon=office-calendar"];
+            if (calendar.writable && root.urgencyReady && root.urgencyStore.isUrgent(row.calendarId, row.masterUid, row.minutesBefore))
+                command.push("--urgency=critical");
+            root.sender.command = command.concat(["--", String(row.title || "Untitled").slice(0, 200), body]);
             root.sender.running = true;
             Qt.callLater(() => {
                 if (root.sending === row && !root.sender.running)
@@ -161,16 +174,30 @@ QtObject {
         }
     }
 
+    function dismissNotificationError() {
+        root.notificationError = "";
+    }
+
     function finishSend(exitCode) {
         if (!root.sending)
             return;
-        root.notificationError = root.sendTimedOut ? "Reminder notification timed out" : exitCode !== 0 ? "Could not send reminder notification" : "";
-        if (root.notificationError.length > 0)
-            console.error(root.notificationError);
+        const error = root.sendTimedOut ? "Reminder notification timed out" : exitCode !== 0 ? "Could not send reminder notification" : "";
+        if (error) {
+            root.notificationError = error;
+            console.error(error);
+        }
         root.sending = null;
         Qt.callLater(root.sendNext);
     }
 
+    onUrgencyReadyChanged: {
+        if (root.urgencyReady)
+            root.urgencyWaitExpired = false;
+    }
+    onUrgencyLoadingChanged: {
+        if (!root.urgencyLoading)
+            Qt.callLater(root.sendNext);
+    }
     onSignatureChanged: {
         if (root.initialized)
             root.refresh();

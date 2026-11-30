@@ -95,7 +95,7 @@ Run `dev/tests/export/test-zip.py`, `test-zip-refresh.py` and `test-zip-qs.py` w
 freshly built helper as the argument; keep the build and `CALENDAR_TEST_WORK` under the
 task scratch directory. The refresh test also needs `convert` beside the helper;
 it contacts only a synthetic loopback DAV server. The QML test exercises the
-manager footer, in-app file picker, and explicit ZIP replacement using synthetic
+inline ZIP toolbar actions, in-app file picker, and explicit ZIP replacement using synthetic
 data. Never use real credentials for tests. See [export contents and risks](export.md).
 Build `output/export_replace_race` in the same staging area and pass it as the second
 argument to `test-zip.py` to simulate an unrelated concurrent save at replacement.
@@ -526,6 +526,19 @@ with its window/calendars hidden. It supports local, imported ICS, subscription 
 synced reminders. Installed `notify-send` (`libnotify`) sends notifications through a
 user-session notification server. No independent daemon or extra package is added.
 
+Per-reminder urgency choices for editable events are stored separately in
+`${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-calendar/reminder-urgency.json`.
+They are device-only, not part of event JSON, CalDAV or ZIP backups. Recurrences
+use the series choice. Urgent reminders add `--urgency=critical` to `notify-send`;
+the notification daemon decides display and Do Not Disturb behavior.
+
+For writable calendars, due reminders wait while urgency settings load, until the
+existing dispatch tick at least two seconds after the deadline. If loading fails or
+that wait expires, delivery uses normal urgency and shows “Urgency settings unavailable;
+reminders may not be urgent.” until the store recovers. Missing state is a valid empty
+default; unreadable or malformed state is not rewritten. Queued reminders older than
+five seconds are still discarded.
+
 `ReminderSchedule.js` builds unique occurrence/lead/deadline keys and keeps a process-lifetime
 high-water clock. Startup skips elapsed deadlines; timer gaps over five seconds skip missed
 alerts, including after wake. Backward clock changes never replay deadlines; failed/uncertain
@@ -538,14 +551,20 @@ not visible events. Lookahead includes supported override alarms; alarm-free ove
 never inherit master alarms. Silent series skip expansion. Native work/output limits
 remain: dense series with long leads may fail the query rather than deliver reminders.
 Rich/absolute/end-related/email/audio alarms stay opaque; no new ICS alarm model or
-upstream duration/DST fix is introduced. Helper/sender failures appear in `errorMessage`
-and Quickshell output, never as successful delivery.
+upstream duration/DST fix is introduced. Helper errors retain their existing `errorMessage`
+and logging behavior. Sender launch, nonzero-exit and timeout failures are logged and
+retained as a session-only warning until dismissed, even after a successful send; no retry.
+Urgency and sender warnings are centered below the toolbar and stack when both are visible.
 
 `make -C parse test` discovers `dev/tests/reminders/test-reminder-schedule.js` and
 runs `test-reminder-native.py` and `test-reminder-qs.py`. The QML fixture uses
 real stores, native recurrence and Process launches with private HOME/XDG/TMP/IPC,
 fake clock/sender and inaccessible notification D-Bus. No live events or desktop
 notifications. Personal smoke stays a separate user-operated check.
+`dev/tests/reminders/test-reminder-urgency-qs.py` covers urgency, deferred loading,
+fallback/recovery, a blocked state directory and centered warnings/dismissal with isolated
+state and a fake notification sender. `test-reminder-qs.py` checks sticky sender failures
+and dismissal.
 
 The picker keeps raw local filenames. Folder URLs use Linux `//proc/self/root/` to avoid
 FolderListModel reparsing decoded paths, including special characters in the first

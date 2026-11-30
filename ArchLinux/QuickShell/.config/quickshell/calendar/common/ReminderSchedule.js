@@ -22,7 +22,7 @@ function build(events, sources, afterMs, untilMs) {
             const occurrenceId = event.occurrenceId || event.uid
             rows.push({
                 key: JSON.stringify([event.calendarId, masterUid, occurrenceId, minutes, atMs]),
-                calendarId: event.calendarId, masterUid, occurrenceId, atMs,
+                calendarId: event.calendarId, masterUid, occurrenceId, minutesBefore: minutes, atMs,
                 startMs: event.startMs, title: event.title, location: event.location,
                 allDay: event.allDay === true, source
             })

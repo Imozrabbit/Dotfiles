@@ -73,6 +73,11 @@ QtObject {
         const result = EventMutation.serializeLocalStore(candidate, [root.storageCalendar()], root.profile.id);
         if (!result.ok)
             return result;
+        // FileView does not emit saved for unchanged text.
+        if (result.text === profileFile.text())
+            return {
+                ok: true
+            };
         root.writeFinished = false;
         root.writeError = "";
         profileFile.setText(result.text);

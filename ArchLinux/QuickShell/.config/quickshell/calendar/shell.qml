@@ -13,12 +13,14 @@ ShellRoot {
     }
 
     ReminderService {
+        id: reminders
         calendarService: calendarBackend
     }
 
     CalendarWindow {
         id: calendarWindow
         calendarService: calendarBackend
+        reminderService: reminders
         appearance: appearanceSettings
     }
 

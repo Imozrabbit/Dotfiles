@@ -62,6 +62,7 @@ Rectangle {
     property int repeatYearMonth: 0
     property int repeatYearDay: 1
     property var reminderDrafts: []
+    property var urgentReminderDraft: ({})
     property bool customReminderVisible: false
     property string customReminderText: ""
     property bool savePending: false
@@ -132,17 +133,7 @@ Rectangle {
             if (!root.savePending)
                 return;
             root.savePending = false;
-            if (result.cacheWarning) {
-                root.saveCommitted = true;
-                root.errorField = "storage";
-                root.errorMessage = result.message;
-                return;
-            }
-            if (!result.ok) {
-                root.setError(result.field, result.message, null);
-                return;
-            }
-            root.saved(result.event);
+            root.finishSave(result);
         }
     }
 
@@ -434,6 +425,16 @@ Rectangle {
         root.errorMessage = "";
     }
 
+    function reminderIsUrgent(minutes) {
+        return root.urgentReminderDraft[minutes] ?? (root.mode === "edit" && root.calendarService.reminderUrgency?.isUrgent(root.eventData.calendarId, root.eventData.uid, minutes) === true);
+    }
+
+    function setReminderUrgent(minutes, urgent) {
+        root.urgentReminderDraft = Object.assign({}, root.urgentReminderDraft, {
+            [minutes]: urgent
+        });
+    }
+
     function addReminder(minutes) {
         if (!Number.isSafeInteger(minutes) || minutes < 0) {
             root.setError("reminders", "Enter nonnegative whole minutes", customReminderField);
@@ -455,6 +456,7 @@ Rectangle {
     function removeReminder(index) {
         if (index < 0 || index >= root.reminderDrafts.length)
             return;
+        root.setReminderUrgent(root.reminderDrafts[index].minutesBefore, false);
         root.reminderDrafts = root.reminderDrafts.slice(0, index).concat(root.reminderDrafts.slice(index + 1));
         root.clearReminderError();
     }
@@ -572,6 +574,7 @@ Rectangle {
         root.titleText = editing ? source.title : "";
         root.locationText = editing ? source.location : "";
         root.descriptionText = editing ? source.description : "";
+        root.urgentReminderDraft = {};
         root.reminderDrafts = editing && Array.isArray(source.reminders) ? source.reminders.map(reminder => ({
                     minutesBefore: reminder.minutesBefore
                 })) : [];
@@ -737,6 +740,17 @@ Rectangle {
         return true;
     }
 
+    function finishSave(result) {
+        if (result.cacheWarning || result.urgencyWarning) {
+            root.saveCommitted = true;
+            root.setError("storage", result.message, null);
+        } else if (!result.ok) {
+            root.setError(result.field, result.message, null);
+        } else {
+            root.saved(result.event);
+        }
+    }
+
     function save() {
         if (root.savePending || root.saveCommitted)
             return;
@@ -761,6 +775,7 @@ Rectangle {
 
         let start;
         let end;
+        const timingUnchanged = root.mode === "edit" && root.timingSignature() === root.loadedTiming;
         if (root.repeatUsesTimeOnly && root.timingMode === "Overnight")
             endDate.setDate(endDate.getDate() + 1);
         if (root.allDay) {
@@ -780,9 +795,9 @@ Rectangle {
             }
             start = startValue.toISOString();
             end = endValue.toISOString();
-            if (root.mode === "edit" && root.eventData.recurrence && root.timingSignature() === root.loadedTiming) {
-                start = new Date(root.eventData.startMs).toISOString();
-                end = new Date(root.eventData.endMs).toISOString();
+            if (timingUnchanged && (root.eventData.recurrence || !root.repeatUsesTimeOnly)) {
+                start = root.eventData.start ?? new Date(root.eventData.startMs).toISOString();
+                end = root.eventData.end ?? new Date(root.eventData.endMs).toISOString();
             }
         }
 
@@ -802,18 +817,14 @@ Rectangle {
         data.recurrence = root.repeatUsesTimeOnly ? root.recurrenceDraft() : null;
         if (root.repeatUsesTimeOnly && !data.recurrence)
             return;
-        if (!root.allDay)
+        if (!root.allDay && (root.savedTimezone || !timingUnchanged || data.recurrence))
             data.timezone = root.savedTimezone || root.calendarService.systemTimezone || undefined;
-        const result = root.mode === "edit" ? root.calendarService.updateEvent(root.eventData.uid, data) : root.calendarService.createEvent(data);
-        if (!result.ok) {
-            root.setError(result.field, result.message, null);
-            return;
-        }
+        const result = root.mode === "edit" ? root.calendarService.updateEvent(root.eventData.uid, data, false, root.urgentReminderDraft) : root.calendarService.createEvent(data, false, root.urgentReminderDraft);
         if (result.pending) {
             root.savePending = true;
             return;
         }
-        root.saved(result.event);
+        root.finishSave(result);
     }
 
     Component.onCompleted: {
@@ -1723,6 +1734,44 @@ Rectangle {
                         }
                     }
 
+                    Controls.CheckBox {
+                        id: urgent
+                        objectName: "calendarReminderUrgent-" + reminderType.modelData.minutesBefore
+                        Layout.preferredHeight: 30
+                        padding: 4
+                        spacing: 5
+                        text: "Urgent"
+                        Accessible.name: "Urgent notification on this device: " + CalendarMath.reminderLabel(reminderType.modelData.minutesBefore)
+                        enabled: root.calendarService.reminderUrgency?.ready === true && !root.savePending && !root.saveCommitted
+                        checked: root.reminderIsUrgent(reminderType.modelData.minutesBefore)
+                        onToggled: root.setReminderUrgent(reminderType.modelData.minutesBefore, checked)
+
+                        indicator: Rectangle {
+                            implicitWidth: 16
+                            implicitHeight: 16
+                            x: urgent.leftPadding
+                            y: (urgent.height - height) / 2
+                            radius: Math.min(4, root.style.radius)
+                            color: urgent.checked ? root.style.accent : root.style.background
+                            border.color: urgent.visualFocus ? root.style.accent : root.style.border
+                            Text {
+                                anchors.centerIn: parent
+                                visible: urgent.checked
+                                text: "✓"
+                                color: root.style.background
+                            }
+                        }
+                        contentItem: Text {
+                            leftPadding: urgent.indicator.width + urgent.spacing
+                            text: urgent.text
+                            textFormat: Text.PlainText
+                            color: urgent.enabled ? root.style.text : root.style.textMuted
+                            font.family: root.style.font
+                            font.pixelSize: 12
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
                     Rectangle {
                         Layout.preferredWidth: 66
                         Layout.preferredHeight: 30
@@ -1913,8 +1962,9 @@ Rectangle {
             }
 
             ErrorText {
-                visible: root.errorField === "reminders"
-                text: root.errorMessage
+                readonly property string urgencyError: root.calendarService.reminderUrgency?.loadError ?? ""
+                visible: root.errorField === "reminders" || (root.reminderDrafts.length > 0 && urgencyError !== "")
+                text: root.errorField === "reminders" ? root.errorMessage : urgencyError
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
             }
@@ -1995,7 +2045,7 @@ Rectangle {
             appearance: root.appearance
             anchors.right: parent.right
             anchors.rightMargin: 17
-            label: "Cancel"
+            label: root.saveCommitted ? "Close" : "Cancel"
             enabled: !root.savePending
             onClicked: root.cancelRequested()
         }

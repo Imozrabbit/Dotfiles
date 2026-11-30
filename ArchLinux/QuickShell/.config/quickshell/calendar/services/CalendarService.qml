@@ -8,9 +8,19 @@ import "../common/EventMutation.js" as EventMutation
 QtObject {
     id: root
 
-    property ProfileRegistryStore registry: ProfileRegistryStore {}
+    property ProfileRegistryStore registry: ProfileRegistryStore {
+        onLocalRemovalResultChanged: {
+            if (localRemovalResult?.ok && localRemovalResult.removed)
+                root.reminderUrgency.forget(localRemovalResult.id);
+        }
+    }
     property ColorPresetStore colorPresets: ColorPresetStore {
         registry: root.registry
+    }
+    property ReminderUrgencyStore reminderUrgency: ReminderUrgencyStore {
+        // The color preset store already prepares this private state directory.
+        directoryPath: root.colorPresets.directoryReady ? root.colorPresets.directoryPath : ""
+        directoryError: !root.colorPresets.directoryReady && root.colorPresets.errorMessage ? "Reminder urgency state directory is unavailable" : ""
     }
     property CalendarConflictManager conflictService: CalendarConflictManager {
         profiles: root.registry.ready ? root.registry.profiles : []
@@ -146,6 +156,18 @@ QtObject {
         return home + "/calendars/" + calendarId;
     }
 
+    function saveReminderUrgency(result, urgencyChoices, previousCalendarId, syncedUid) {
+        const error = root.reminderUrgency?.saveEvent(result.event, urgencyChoices, previousCalendarId, syncedUid);
+        if (!error)
+            return result;
+        const message = "Event saved, but reminder urgency could not be saved. " + error + ". Reopen the event to try again.";
+        console.error(message);
+        return Object.assign({}, result, {
+            urgencyWarning: true,
+            message
+        });
+    }
+
     function finishSyncedMutation() {
         const pending = root.pendingEventMutation;
         if (!pending)
@@ -158,7 +180,7 @@ QtObject {
         const retainedMember = pending.store.rawEvents.some(candidate => memberUids.includes(candidate.sourceUid));
         const grouped = expected && expected.recurrence && expected.recurrence.frequency === "yearly" && expected.recurrence.pattern.dates.length > 1;
         const groupReflected = !retainedMember && (grouped ? event && event.seriesGroup && event.seriesGroup.members.length === expected.recurrence.pattern.dates.length : !event || !event.seriesGroup);
-        const reflected = normalized && expected && ["title", "description", "location", "allDay", "startMs", "endMs"].every(key => normalized[key] === expected[key]) && JSON.stringify(normalized.reminders) === JSON.stringify(expected.reminders) && JSON.stringify(normalized.recurrence || null) === JSON.stringify(expected.recurrence || null) && (!expected.recurrence || expected.allDay || normalized.timezone === expected.timezone);
+        const reflected = EventMutation.sameEditableFields(normalized, expected) && (!expected.recurrence || expected.allDay || normalized.timezone === expected.timezone);
         if (pending.operation === "delete" ? present || retainedMember : !reflected || !groupReflected) {
             if (root.syncReloadAttempts++ < 50)
                 return;
@@ -166,22 +188,18 @@ QtObject {
             root.pendingEventMutation = null;
             root.eventMutationFinished(Object.assign({}, pending.result, {
                 cacheWarning: true,
-                message: "Event saved, but calendar cache did not reflect change. Do not retry this change."
+                message: ["Event saved, but calendar cache did not reflect change. Do not retry this change.", pending.result.message].filter(Boolean).join(" ")
             }));
             return;
         }
         root.syncReloadTimer.stop();
         root.pendingEventMutation = null;
-        root.eventMutationFinished(pending.operation === "delete" ? {
-            ok: true,
-            uid: pending.cacheUid
-        } : {
-            ok: true,
+        root.eventMutationFinished(pending.operation === "delete" ? pending.result : Object.assign({}, pending.result, {
             event: normalized
-        });
+        }));
     }
 
-    function syncedMutation(operation, uid, eventData) {
+    function syncedMutation(operation, uid, eventData, urgencyChoices) {
         const conversionId = eventData.calendarId || root.rawEvents.find(event => event.uid === uid)?.calendarId;
         if (root.caldav.conversionBlocked(conversionId))
             return {
@@ -230,12 +248,21 @@ QtObject {
         const store = root.storeForId(event ? event.calendarId : current.calendarId);
         if (!store || store.profile.type !== "synced")
             return root.storageUnavailable();
+        if (operation === "update" && urgencyChoices !== undefined) {
+            const previous = EventMutation.normalizeEvent(current, root.calendars);
+            if (EventMutation.sameEditableFields(previous, event) && previous.timezone === event.timezone)
+                return root.saveReminderUrgency({
+                    ok: true,
+                    event: previous
+                }, urgencyChoices);
+        }
 
         root.pendingEventMutation = {
             operation,
             store,
             sourceUid: event.sourceUid || event.uid.replace(store.profile.id + ":", ""),
             cacheUid: event.uid,
+            urgencyChoices,
             memberUids: current && current.seriesGroup ? current.seriesGroup.members.map(member => member.uid) : [],
             result: operation === "delete" ? {
                 ok: true,
@@ -265,7 +292,7 @@ QtObject {
         };
     }
 
-    function createEvent(eventData, normalized) {
+    function createEvent(eventData, normalized, urgencyChoices) {
         if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
@@ -274,26 +301,26 @@ QtObject {
             };
         const store = root.storeForId(eventData.calendarId);
         if (store && store.profile.type === "synced" && eventData.recurrence && !normalized)
-            return root.prepareLocalMutation("create", "", eventData);
+            return root.prepareLocalMutation("create", "", eventData, urgencyChoices);
         if (store && store.profile.type === "synced")
-            return root.syncedMutation("create", "", eventData);
+            return root.syncedMutation("create", "", eventData, urgencyChoices);
         if (!store || store.profile.type !== "local")
             return root.storageUnavailable();
         if (eventData.recurrence && !normalized)
-            return root.prepareLocalMutation("create", "", eventData);
+            return root.prepareLocalMutation("create", "", eventData, urgencyChoices);
         const result = EventMutation.createEvent(root.rawEvents, root.calendars, eventData, normalized ? eventData.uid : root.availableUid());
         if (!result.ok)
             return result;
         const saved = root.persistStore(store, result.rawEvents);
         if (!saved.ok)
             return saved;
-        return {
+        return root.saveReminderUrgency({
             ok: true,
             event: result.event
-        };
+        }, urgencyChoices);
     }
 
-    function updateEvent(uid, eventData, normalized) {
+    function updateEvent(uid, eventData, normalized, urgencyChoices) {
         if (root.pendingLocalMutation || root.pendingEventMutation || root.caldavRemovalBusy || root.zipImporter.restoring)
             return {
                 ok: false,
@@ -303,13 +330,13 @@ QtObject {
         const current = root.rawEvents.find(event => event.uid === uid);
         const oldStore = current ? root.storeForId(current.calendarId) : null;
         if (oldStore && oldStore.profile.type === "synced" && (eventData.recurrence || (eventData.recurrence === undefined && current.recurrence)) && !normalized)
-            return root.prepareLocalMutation("update", uid, eventData);
+            return root.prepareLocalMutation("update", uid, eventData, urgencyChoices);
         if (oldStore && oldStore.profile.type === "synced")
-            return root.syncedMutation("update", uid, eventData);
+            return root.syncedMutation("update", uid, eventData, urgencyChoices);
         if (!oldStore || oldStore.profile.type !== "local")
             return root.storageUnavailable();
         if ((eventData.recurrence || (eventData.recurrence === undefined && current.recurrence)) && !normalized)
-            return root.prepareLocalMutation("update", uid, eventData);
+            return root.prepareLocalMutation("update", uid, eventData, urgencyChoices);
         const result = EventMutation.updateEvent(root.rawEvents, root.calendars, uid, eventData);
         if (!result.ok)
             return result;
@@ -332,10 +359,10 @@ QtObject {
         }
         if (!saved.ok)
             return saved;
-        return {
+        return root.saveReminderUrgency({
             ok: true,
             event: result.event
-        };
+        }, urgencyChoices, current.calendarId);
     }
 
     function deleteEvent(uid, revision) {
@@ -359,6 +386,7 @@ QtObject {
         const saved = root.persistStore(store, result.rawEvents);
         if (!saved.ok)
             return saved;
+        root.reminderUrgency?.forget(current.calendarId, result.uid);
         return {
             ok: true,
             uid: result.uid
@@ -371,7 +399,7 @@ QtObject {
         return CalendarMath.filterEventsInRange(root.events, root.calendars, startMs, endMs);
     }
 
-    function prepareLocalMutation(operation, uid, eventData) {
+    function prepareLocalMutation(operation, uid, eventData, urgencyChoices) {
         if (root.pendingLocalMutation || root.pendingEventMutation || root.localRemovalBusy || root.caldavRemovalBusy)
             return {
                 ok: false,
@@ -390,6 +418,7 @@ QtObject {
             operation,
             uid: candidate.event.uid,
             revision: eventData.revision,
+            urgencyChoices,
             snapshot: JSON.stringify(root.rawEvents)
         };
         normalizeProcess.command = [root.nativeHelperPath, "normalize"];
@@ -435,7 +464,7 @@ QtObject {
         }
         if (pending.revision !== undefined)
             event.revision = pending.revision;
-        const result = pending.operation === "create" ? root.createEvent(event, true) : root.updateEvent(pending.uid, event, true);
+        const result = pending.operation === "create" ? root.createEvent(event, true, pending.urgencyChoices) : root.updateEvent(pending.uid, event, true, pending.urgencyChoices);
         if (!result.pending)
             root.eventMutationFinished(result);
     }
@@ -629,8 +658,10 @@ QtObject {
         conflicts: root.conflictService.conflicts
         onFinished: result => {
             root.caldavResult = result;
-            if (result.ok && result.action === "remove" && result.removed)
+            if (result.ok && result.action === "remove" && result.removed) {
+                root.reminderUrgency.forget(result.id);
                 root.calendarRemoved(result.id);
+            }
             if (result.converted && ((result.ok && result.disconnected) || result.kind === "local-to-synced"))
                 root.calendarConverted(result.id);
         }
@@ -673,6 +704,14 @@ QtObject {
             const pending = root.pendingEventMutation;
             if (!pending)
                 return;
+            // These statuses all mean the broker committed the event source.
+            if (exitCode === 0 || exitCode === 2 || exitCode === 3) {
+                const calendarId = pending.store.profile.id;
+                if (pending.operation === "delete")
+                    root.reminderUrgency.forget(calendarId, pending.cacheUid);
+                else
+                    pending.result = root.saveReminderUrgency(pending.result, pending.urgencyChoices, undefined, calendarId + ":" + pending.sourceUid);
+            }
             if (exitCode === 2 || exitCode === 3) {
                 pending.store.profileFile.reload();
                 root.pendingEventMutation = null;
@@ -680,7 +719,7 @@ QtObject {
                 root.eventMutationFinished(Object.assign({}, pending.result, {
                     ok: true,
                     cacheWarning: true,
-                    message: (exitCode === 2 ? "Event saved, but calendar cache refresh failed. Do not retry this change." : "Event saved, but pimsync could not restart. Do not retry this change.") + (detail.length > 0 ? " " + detail : "")
+                    message: [exitCode === 2 ? "Event saved, but calendar cache refresh failed. Do not retry this change." : "Event saved, but pimsync could not restart. Do not retry this change.", detail, pending.result.message].filter(Boolean).join(" ")
                 }));
                 return;
             }

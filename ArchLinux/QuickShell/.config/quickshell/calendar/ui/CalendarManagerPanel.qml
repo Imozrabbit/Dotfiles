@@ -718,16 +718,15 @@ Item {
 
         Item {
             id: footer
-            readonly property bool showExport: !!root.calendarService.exporter && !root.formMode && !root.confirmingDeletion && !root.lifecycleOpen
-            readonly property bool showImport: showExport && !!root.calendarService.zipImporter
-            readonly property bool compactExport: showExport && width < 420
-            readonly property int sideMargin: compactExport ? 8 : 17
-            readonly property real compactWidth: Math.max(0, (width - 2 * sideMargin - (showImport ? 18 : 12)) / (showImport ? 4 : 3))
-            readonly property real backupWidth: Math.max(0, width - 2 * (Math.max(footerPrimary.x + footerPrimary.width, width - footerCancel.x) + 6))
+            readonly property bool compactList: width < 240 && !root.formMode && !root.confirmingDeletion && !root.lifecycleOpen
+            readonly property int sideMargin: compactList ? 8 : 17
+            readonly property real compactWidth: Math.max(0, (width - 2 * sideMargin - 8) / 2)
+            readonly property real actionGap: footerCancel.x - footerPrimary.x - footerPrimary.width
+            readonly property bool conflictsAbove: footerConflicts.visible && footerConflicts.implicitWidth + 16 > actionGap
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: showExport && footerConflicts.visible ? 98 : 58
+            height: conflictsAbove ? 98 : 58
 
             ActionButton {
                 id: footerPrimary
@@ -738,15 +737,15 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 15
                 minimumWidth: 86
-                width: footer.compactExport ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
-                clip: footer.compactExport
+                width: footer.compactList ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
+                clip: footer.compactList
                 enabled: !root.operationPending && !root.editingConflicted
-                label: root.lifecycleOpen ? root.calendarService.caldav.conversionNeedsRetry ? "Retry" : root.calendarService.caldav.conversionReady ? root.remoteDeletionOpen ? "Delete remote" : root.localPreservationOpen ? "Keep local" : "Convert" : "Review conflicts" : root.confirmingDeletion ? "Delete" : root.formMode ? (root.attachmentMode ? root.remoteCreateSelected ? "Create and attach" : "Attach and sync" : root.remoteCreateSelected ? "Create and add" : root.typeText === "imported" && root.editingId.length === 0 ? "Import" : root.typeText === "synced" && root.editingId.length === 0 ? "Add" : "Save") : footer.compactExport ? footer.showImport && footer.compactWidth < 44 ? "+" : "New" : "New calendar"
+                label: root.lifecycleOpen ? root.calendarService.caldav.conversionNeedsRetry ? "Retry" : root.calendarService.caldav.conversionReady ? root.remoteDeletionOpen ? "Delete remote" : root.localPreservationOpen ? "Keep local" : "Convert" : "Review conflicts" : root.confirmingDeletion ? "Delete" : root.formMode ? (root.attachmentMode ? root.remoteCreateSelected ? "Create and attach" : "Attach and sync" : root.remoteCreateSelected ? "Create and add" : root.typeText === "imported" && root.editingId.length === 0 ? "Import" : root.typeText === "synced" && root.editingId.length === 0 ? "Add" : "Save") : footer.compactList ? footer.compactWidth < 44 ? "+" : "New" : "New calendar"
                 primary: root.formMode || root.lifecycleOpen
                 destructive: root.confirmingDeletion || (root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady)
                 activeFocusOnTab: enabled
                 Accessible.role: Accessible.Button
-                Accessible.name: footer.compactExport ? "New calendar" : root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady ? "Delete from server, keep local" : label
+                Accessible.name: footer.compactList ? "New calendar" : root.lifecycleOpen && root.remoteDeletionOpen && root.calendarService.caldav.conversionReady ? "Delete from server, keep local" : label
                 Accessible.onPressAction: clicked()
                 Keys.onPressed: event => {
                     if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
@@ -773,10 +772,10 @@ Item {
                 id: footerConflicts
                 appearance: root.appearance
                 objectName: "calendarManagerConflicts"
-                width: Math.max(0, Math.min(implicitWidth, footer.showExport ? footer.width - 2 * footer.sideMargin : footerCancel.x - footerPrimary.x - footerPrimary.width - 16))
-                x: footer.showExport ? (footer.width - width) / 2 : footerPrimary.x + footerPrimary.width + (footerCancel.x - footerPrimary.x - footerPrimary.width - width) / 2
+                width: Math.max(0, Math.min(implicitWidth, footer.conflictsAbove ? footer.width - 2 * footer.sideMargin : footer.actionGap - 16))
+                x: footer.conflictsAbove ? (footer.width - width) / 2 : footerPrimary.x + footerPrimary.width + (footer.actionGap - width) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: footer.showExport ? 55 : 15
+                anchors.bottomMargin: footer.conflictsAbove ? 55 : 15
                 visible: !root.formMode && root.confirmingId.length === 0 && !root.conversionSession && root.ordinaryConflictCount > 0
                 enabled: visible && !root.operationPending
                 label: (card.width < 420 ? "Conflicts (" : "Resolve conflicts (") + root.ordinaryConflictCount + ")"
@@ -799,55 +798,6 @@ Item {
             }
 
             ActionButton {
-                id: footerExport
-                objectName: "calendarExportOpen"
-                appearance: root.appearance
-                x: footer.showImport ? (footer.width - width - footerImport.width - 6) / 2 : (footer.width - width) / 2
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 15
-                width: footer.showImport ? Math.max(0, (footer.backupWidth - 6) / 2) : Math.min(implicitWidth, footer.backupWidth)
-                minimumWidth: 0
-                clip: true
-                visible: footer.showExport
-                enabled: visible && !root.operationPending
-                label: footer.showImport ? (width < 55 ? "↑" : "Export") : footer.width < 240 ? "ZIP" : footer.compactExport ? "Export" : "Export ZIP…"
-                activeFocusOnTab: enabled
-                border.color: activeFocus ? root.style.text : root.style.border
-                Accessible.role: Accessible.Button
-                Accessible.name: "Export ZIP"
-                Accessible.onPressAction: clicked()
-                Keys.onSpacePressed: clicked()
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
-                onClicked: (exportDialog.item as CalendarExportDialog)?.open()
-            }
-
-            ActionButton {
-                id: footerImport
-                objectName: "calendarZipImportOpen"
-                appearance: root.appearance
-                anchors.left: footerExport.right
-                anchors.leftMargin: 6
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 15
-                width: Math.max(0, (footer.backupWidth - 6) / 2)
-                minimumWidth: 0
-                clip: true
-                visible: footer.showImport
-                enabled: visible && !root.operationPending
-                label: width < 55 ? "↓" : "Import"
-                activeFocusOnTab: enabled
-                border.color: activeFocus ? root.style.text : root.style.border
-                Accessible.role: Accessible.Button
-                Accessible.name: "Import ZIP"
-                Accessible.onPressAction: clicked()
-                Keys.onSpacePressed: clicked()
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
-                onClicked: (importDialog.item as CalendarZipImportDialog)?.open()
-            }
-
-            ActionButton {
                 id: footerCancel
                 appearance: root.appearance
                 anchors.right: parent.right
@@ -856,11 +806,11 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 15
                 minimumWidth: 86
-                width: footer.compactExport ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
-                clip: footer.compactExport
+                width: footer.compactList ? Math.min(implicitWidth, footer.compactWidth) : implicitWidth
+                clip: footer.compactList
                 // Cancel discards discovery results; read-only worker finishes its own cleanup.
                 enabled: !root.operationPending || root.calendarService.caldav?.pending?.action === "discover"
-                label: root.lifecycleOpen ? root.calendarService.caldav.conversionCanCancel !== false ? "Cancel" : "Close" : root.confirmingDeletion || root.formMode ? "Cancel" : footer.showImport && footer.compactExport && footer.compactWidth < 47 ? "×" : "Close"
+                label: root.lifecycleOpen ? root.calendarService.caldav.conversionCanCancel !== false ? "Cancel" : "Close" : root.confirmingDeletion || root.formMode ? "Cancel" : footer.compactList && footer.compactWidth < 47 ? "×" : "Close"
                 activeFocusOnTab: enabled
                 border.color: activeFocus ? root.style.text : root.style.border
                 Accessible.role: Accessible.Button
@@ -874,36 +824,6 @@ Item {
                 }
                 onClicked: root.lifecycleOpen ? root.closePanel() : root.confirmingDeletion ? root.cancelRemove() : root.formMode ? root.showList() : root.closePanel()
             }
-        }
-    }
-
-    Loader {
-        id: exportDialog
-        active: !!root.calendarService.exporter
-        sourceComponent: Component {
-            CalendarExportDialog {
-                // Follow the manager when PanelWindow recreates its window.
-                parent: root
-                appearance: root.appearance
-                exporter: root.calendarService.exporter
-            }
-        }
-    }
-
-    Loader {
-        id: importDialog
-        active: !!root.calendarService.zipImporter
-        sourceComponent: Component {
-            CalendarZipImportDialog {
-                parent: root
-                appearance: root.appearance
-                importer: root.calendarService.zipImporter
-                conflictService: root.calendarService.conflictService
-            }
-        }
-        onLoaded: {
-            if (root.calendarService.zipImporter.restoring || root.calendarService.zipImporter.phase === "result")
-                Qt.callLater(() => (importDialog.item as CalendarZipImportDialog)?.open());
         }
     }
 

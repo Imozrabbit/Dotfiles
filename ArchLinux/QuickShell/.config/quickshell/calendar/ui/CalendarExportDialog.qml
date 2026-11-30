@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import Qt.labs.folderlistmodel
 import Quickshell
 import "../common/Theme.js" as Theme
 
@@ -14,7 +13,7 @@ Controls.Popup {
     property QtObject appearance: null
     readonly property var style: root.appearance || Theme
     property bool browsing: false
-    property string folder: "/"
+    property alias folder: folders.folder
     readonly property string zipName: {
         const name = filename.text;
         if (!name.trim() || name === "." || name === ".." || /[\/\x00-\x1f\x7f]/.test(name))
@@ -28,7 +27,7 @@ Controls.Popup {
     padding: root.browsing || width < 260 ? 12 : 16
     modal: true
     focus: true
-    closePolicy: root.exporter.busy || root.browsing ? Controls.Popup.NoAutoClose : Controls.Popup.CloseOnEscape
+    closePolicy: root.exporter.busy ? Controls.Popup.NoAutoClose : Controls.Popup.CloseOnReleaseOutside | (root.browsing ? Controls.Popup.NoAutoClose : Controls.Popup.CloseOnEscape)
     Controls.Overlay.modal: Rectangle {
         color: Qt.rgba(0, 0, 0, 0.4)
     }
@@ -41,10 +40,7 @@ Controls.Popup {
         refresh.checked = false;
     }
     onOpened: chooseButton.forceActiveFocus()
-
-    function directory(path) {
-        return path.replace(/^\/+proc\/self\/root(?=\/|$)/, "").replace(/^\/+/, "/") || "/";
-    }
+    onClosed: root.browsing = false
 
     function inspectDestination() {
         if (!root.zipName || root.exporter.busy)
@@ -107,43 +103,6 @@ Controls.Popup {
         font.pixelSize: 9
         font.letterSpacing: 1.2
         font.weight: Font.DemiBold
-    }
-
-    component FolderEntry: Controls.ItemDelegate {
-        id: row
-        required property string fileName
-        required property string filePath
-        required property bool fileIsDir
-        width: folders.width
-        height: 28
-        leftPadding: 9
-        rightPadding: 9
-        hoverEnabled: true
-        focusPolicy: Qt.NoFocus
-        highlighted: folders.activeFocus && ListView.isCurrentItem
-        Accessible.name: fileName
-        onClicked: {
-            if (fileIsDir)
-                root.folder = root.directory(filePath);
-            else
-                filename.text = fileName;
-        }
-        contentItem: Text {
-            text: (row.fileIsDir ? "  " : "  ") + row.fileName
-            textFormat: Text.PlainText
-            color: root.style.text
-            font.family: root.style.fontMono
-            font.pixelSize: 12
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideMiddle
-        }
-        background: Rectangle {
-            radius: root.style.radius
-            color: row.down ? Qt.darker(root.style.surfaceRaised, 1.2) : row.hovered || row.highlighted ? root.style.surfaceRaised : "transparent"
-        }
-        HoverHandler {
-            cursorShape: Qt.PointingHandCursor
-        }
     }
 
     contentItem: ColumnLayout {
@@ -347,20 +306,13 @@ Controls.Popup {
 
             ColumnLayout {
                 spacing: 6
-                RowLayout {
-                    ExportButton {
-                        objectName: "calendarExportParent"
-                        label: "Up"
-                        enabled: root.folder !== "/"
-                        onClicked: root.folder = root.folder.slice(0, root.folder.lastIndexOf("/")) || "/"
-                    }
-                    FormText {
-                        text: root.folder
-                        font.family: root.style.fontMono
-                        font.pixelSize: 10
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideMiddle
-                    }
+                FormText {
+                    objectName: "calendarExportFolderPath"
+                    text: root.folder
+                    color: root.style.text
+                    font.pixelSize: 13
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideMiddle
                 }
                 Rectangle {
                     Layout.fillWidth: true
@@ -368,26 +320,13 @@ Controls.Popup {
                     radius: root.style.radius
                     color: root.style.background
                     border.color: root.style.border
-                    ListView {
+                    CalendarZipFileList {
                         id: folders
                         objectName: "calendarExportFolders"
                         anchors.fill: parent
                         anchors.margins: 4
-                        clip: true
-                        activeFocusOnTab: true
-                        keyNavigationEnabled: true
-                        delegate: FolderEntry {}
-                        model: FolderListModel {
-                            // Match the password picker: Qt reparses local folder paths as URLs.
-                            folder: root.browsing ? "file:////proc/self/root" + root.folder.split("/").map(encodeURIComponent).join("/") : ""
-                            showHidden: true
-                            showDirsFirst: true
-                            nameFilters: ["*.[zZ][iI][pP]"]
-                            sortField: FolderListModel.Name
-                        }
-                        Keys.onReturnPressed: (currentItem as FolderEntry)?.clicked()
-                        Keys.onEnterPressed: (currentItem as FolderEntry)?.clicked()
-                        Controls.ScrollBar.vertical: Controls.ScrollBar {}
+                        appearance: root.appearance
+                        onFileSelected: (path, name) => filename.text = name
                     }
                 }
                 FieldLabel {

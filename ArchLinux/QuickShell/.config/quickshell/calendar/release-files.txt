@@ -29,11 +29,13 @@ services/ImportedCalendarStore.qml
 services/OccurrenceRangeStore.qml
 services/ProfileRegistryStore.qml
 services/ReminderService.qml
+services/ReminderUrgencyStore.qml
 ui/ActionButton.qml
 ui/AgendaView.qml
 ui/CalendarExportDialog.qml
 ui/CalendarManagerPanel.qml
 ui/CalendarWindow.qml
+ui/CalendarZipFileList.qml
 ui/CalendarZipImportDialog.qml
 ui/ColorPresetPopup.qml
 ui/ConflictResolutionPanel.qml

@@ -17,6 +17,7 @@ PanelWindow { //qmllint disable uncreatable-type
     property int transitionDurationMs: Theme.window.animationDurationMs
 
     required property var calendarService
+    property Services.ReminderService reminderService: null
     property date weekDate: new Date()
     property date monthDate: new Date()
     property date agendaDate: new Date()
@@ -34,6 +35,7 @@ PanelWindow { //qmllint disable uncreatable-type
     property bool managerOpen: false
     property bool conflictOpen: false
     property bool conversionConflictOpen: false
+    readonly property bool zipActionsBlocked: root.calendarService.importBusy === true || root.calendarService.subscriptionBusy === true || root.calendarService.caldavBusy === true || root.calendarService.localRemovalBusy === true || root.calendarService.exporter?.busy === true || root.calendarService.zipImporter?.busy === true || !!root.calendarService.caldav?.conversionSession
     readonly property ShellScreen displayScreen: root.screen
 
     visible: root.surfaceVisible
@@ -54,6 +56,7 @@ PanelWindow { //qmllint disable uncreatable-type
     HyprlandFocusGrab {
         id: focusGrab
         windows: [root]
+        onCleared: zipControls.expanded = false
     }
 
     Timer {
@@ -93,6 +96,20 @@ PanelWindow { //qmllint disable uncreatable-type
         }
     }
     Component.onCompleted: root.applyAppearance([])
+
+    onRevealedChanged: {
+        if (root.revealed)
+            Qt.callLater(root.reopenZipImport);
+        else
+            zipControls.expanded = false;
+    }
+
+    function reopenZipImport() {
+        const dialog = importDialog.item as CalendarZipImportDialog;
+        const importer = root.calendarService.zipImporter;
+        if (root.revealed && dialog && !dialog.visible && (importer.restoring || importer.phase === "result"))
+            dialog.open();
+    }
 
     function screenForFocusedMonitor() {
         for (const candidate of Quickshell.screens) {
@@ -147,6 +164,7 @@ PanelWindow { //qmllint disable uncreatable-type
         property real buttonWidth: label === "Today" ? 45 : 34
         property bool selected: false
         property bool alert: false
+        property alias labelFont: buttonText.font
         signal clicked
         signal rightClicked
 
@@ -158,6 +176,7 @@ PanelWindow { //qmllint disable uncreatable-type
         border.color: selected ? root.style.accent : root.style.border
 
         Text {
+            id: buttonText
             anchors.centerIn: parent
             text: button.label
             color: navTap.pressed ? Qt.darker(button.alert ? root.style.warning : button.selected ? root.style.accent : root.style.text, 1.2) : button.textOnly ? button.alert ? hover.hovered ? Qt.lighter(root.style.warning, 1.2) : root.style.warning : button.selected ? root.style.accent : hover.hovered ? root.style.text : root.style.textMuted : root.style.text
@@ -181,6 +200,32 @@ PanelWindow { //qmllint disable uncreatable-type
                     button.clicked();
             }
         }
+    }
+
+    component ZipToolbarButton: NavButton {
+        labelFont.family: Theme.fontMono
+        labelFont.pixelSize: 16
+        buttonWidth: 24
+        textOnly: true
+        opacity: enabled || selected ? 1 : 0.45
+        activeFocusOnTab: visible && enabled
+        border.width: activeFocus ? 1 : 0
+        border.color: root.style.accent
+        Accessible.role: Accessible.Button
+        Accessible.onPressAction: if (visible && enabled)
+            clicked()
+        Keys.onSpacePressed: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+    }
+
+    component ReminderWarningText: Text {
+        color: root.style.warning
+        font.family: root.style.font
+        font.pixelSize: 13
+        textFormat: Text.PlainText
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
     }
 
     Timer {
@@ -503,24 +548,38 @@ PanelWindow { //qmllint disable uncreatable-type
 
             Rectangle {
                 id: headerBar
+                readonly property int sideInset: 10
+                readonly property int rowStep: 39
+                // Reserve the expanded toolbar's space so the other controls stay put.
+                readonly property bool stackViews: width < headerTools.expandedWidth + headerViews.width + 2 * sideInset + 8
+                readonly property bool stackDate: width < headerTools.expandedWidth + headerViews.width + headerDate.implicitWidth + 2 * sideInset + 16
                 Layout.fillWidth: true
-                Layout.preferredHeight: 55
+                Layout.preferredHeight: 55 + rowStep * (Number(stackViews) + Number(stackDate))
                 color: root.style.background
                 border.width: 0
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: root.style.spacing
+                Item {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: headerBar.sideInset
+                    anchors.rightMargin: headerBar.sideInset
+                    height: 55
 
                     Rectangle {
+                        id: headerTools
+                        // The toggle and last arrow leave 6 and 7 px of trailing space inside their buttons.
+                        readonly property real expandedWidth: implicitWidth + (zipControls.visible ? importZipButton.implicitWidth + exportZipButton.implicitWidth + 2 * zipControls.spacing - 1 : 0)
+                        anchors.left: parent.left
+                        y: (parent.height - height) / 2
                         color: root.style.surface
                         radius: 20
-                        implicitHeight: topLeft.implicitHeight + 3
-                        implicitWidth: topLeft.implicitWidth + 30
+                        height: topLeft.implicitHeight + 3
+                        implicitWidth: topLeft.implicitWidth + 30 + (zipControls.visible ? topLeft.spacing + zipMenuButton.implicitWidth - 6 : 0)
+                        width: zipControls.expanded ? expandedWidth : implicitWidth
                         RowLayout {
                             id: topLeft
-                            anchors.centerIn: parent
+                            anchors.left: parent.left
+                            anchors.leftMargin: 15
+                            anchors.verticalCenter: parent.verticalCenter
                             spacing: 10
                             NavButton {
                                 label: ""
@@ -545,6 +604,7 @@ PanelWindow { //qmllint disable uncreatable-type
                             }
                             NavButton {
                                 id: managerButton
+                                objectName: "calendarManagerOpen"
                                 label: ""
                                 textOnly: true
                                 buttonWidth: 12
@@ -569,17 +629,90 @@ PanelWindow { //qmllint disable uncreatable-type
                                 }
                             }
                         }
-                    }
 
-                    Item {
-                        Layout.fillWidth: true
+                        Row {
+                            id: zipControls
+                            property bool expanded: false
+                            anchors.left: topLeft.right
+                            anchors.leftMargin: topLeft.spacing
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            visible: !!root.calendarService.exporter || !!root.calendarService.zipImporter
+
+                            function collapse() {
+                                if (zipMenuButton.enabled && (importZipButton.activeFocus || exportZipButton.activeFocus))
+                                    zipMenuButton.forceActiveFocus(Qt.TabFocusReason);
+                                zipControls.expanded = false;
+                            }
+
+                            function openDialog(dialog) {
+                                if (zipControls.expanded && zipMenuButton.enabled && dialog) {
+                                    zipControls.collapse();
+                                    dialog.open();
+                                }
+                            }
+
+                            Shortcut {
+                                sequence: "Escape"
+                                enabled: zipControls.expanded
+                                onActivated: zipControls.collapse()
+                            }
+
+                            ZipToolbarButton {
+                                id: zipMenuButton
+                                objectName: "calendarZipMenuOpen"
+                                label: "󰯎"
+                                enabled: zipControls.visible && root.revealed && !root.zipActionsBlocked && !root.managerOpen && !root.conflictOpen && root.selectedEvent === null && root.editorRequest === null
+                                selected: zipControls.expanded
+                                Accessible.name: "Export and import calendars"
+                                Accessible.expandable: true
+                                Accessible.expanded: zipControls.expanded
+                                KeyNavigation.right: zipControls.expanded ? importZipButton : null
+                                onEnabledChanged: if (!enabled)
+                                    zipControls.expanded = false
+                                onClicked: {
+                                    if (!enabled)
+                                        return;
+                                    if (zipControls.expanded)
+                                        zipControls.collapse();
+                                    else
+                                        zipControls.expanded = true;
+                                }
+                            }
+
+                            ZipToolbarButton {
+                                id: importZipButton
+                                objectName: "calendarZipImportOpen"
+                                label: "󰜷"
+                                visible: zipControls.expanded
+                                enabled: zipMenuButton.enabled && !!importDialog.item
+                                Accessible.name: "Import ZIP"
+                                KeyNavigation.left: zipMenuButton
+                                KeyNavigation.right: exportZipButton
+                                onClicked: zipControls.openDialog(importDialog.item as CalendarZipImportDialog)
+                            }
+
+                            ZipToolbarButton {
+                                id: exportZipButton
+                                objectName: "calendarExportOpen"
+                                label: "󰜮"
+                                visible: zipControls.expanded
+                                enabled: zipMenuButton.enabled && !!exportDialog.item
+                                Accessible.name: "Export ZIP"
+                                KeyNavigation.left: importZipButton
+                                onClicked: zipControls.openDialog(exportDialog.item as CalendarExportDialog)
+                            }
+                        }
                     }
 
                     Rectangle {
+                        id: headerViews
+                        anchors.right: parent.right
+                        y: (parent.height - height) / 2 + (headerBar.stackViews ? headerBar.rowStep : 0)
                         color: root.style.surface
                         radius: 20
-                        implicitHeight: navRow.implicitHeight + 3
-                        implicitWidth: navRow.implicitWidth + 20
+                        height: navRow.implicitHeight + 3
+                        width: navRow.implicitWidth + 20
                         RowLayout {
                             id: navRow
                             anchors.centerIn: parent
@@ -610,14 +743,21 @@ PanelWindow { //qmllint disable uncreatable-type
                 }
 
                 Rectangle {
+                    id: headerDate
+                    objectName: "calendarHeaderDate"
+                    readonly property real centeredX: (parent.width - width) / 2
                     color: root.style.surface
                     radius: 20
-                    implicitHeight: topMiddle.implicitHeight + 3
                     implicitWidth: topMiddle.implicitWidth + 10
-                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - 2 * headerBar.sideInset))
+                    height: topMiddle.implicitHeight + 3
+                    x: headerBar.stackDate ? centeredX : Math.max(headerTools.expandedWidth + headerBar.sideInset + 8, Math.min(centeredX, parent.width - headerViews.width - headerBar.sideInset - 8 - width))
+                    y: (55 - height) / 2 + (headerBar.stackDate ? headerBar.rowStep * (headerBar.stackViews ? 2 : 1) : 0)
                     RowLayout {
                         id: topMiddle
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.leftMargin: 5
+                        anchors.rightMargin: 5
                         spacing: 1
                         NavButton {
                             label: "<"
@@ -625,11 +765,14 @@ PanelWindow { //qmllint disable uncreatable-type
                             onClicked: root.navigate(-1)
                         }
                         Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             Layout.preferredWidth: 142
                             text: Qt.formatDate(root.currentView === "month" ? root.monthVisibleDate : root.currentView === "week" ? root.weekDate : root.agendaDate, "MMMM yyyy")
                             font.family: root.style.font
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
                             color: root.style.text
                             font.pixelSize: 17
                             font.weight: Font.DemiBold
@@ -640,6 +783,59 @@ PanelWindow { //qmllint disable uncreatable-type
                             onClicked: root.navigate(1)
                         }
                     }
+                }
+            }
+
+            ReminderWarningText {
+                objectName: "calendarReminderUrgencyWarning"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.leftMargin: headerBar.sideInset
+                Layout.rightMargin: headerBar.sideInset
+                Layout.bottomMargin: 4
+                text: root.reminderService?.urgencyWarning ?? ""
+                visible: text.length > 0
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 4
+                implicitHeight: Math.max(notificationWarning.implicitHeight, dismissReminderWarning.height)
+                visible: notificationWarning.text.length > 0
+
+                ReminderWarningText {
+                    id: notificationWarning
+                    objectName: "calendarReminderSendWarning"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    // Reserve equal space on both sides to keep the warning centered.
+                    anchors.leftMargin: headerBar.sideInset + dismissReminderWarning.width + 4
+                    anchors.rightMargin: anchors.leftMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.reminderService?.notificationError ?? ""
+                }
+
+                NavButton {
+                    id: dismissReminderWarning
+                    objectName: "calendarDismissReminderWarning"
+                    anchors.right: parent.right
+                    anchors.rightMargin: headerBar.sideInset
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "×"
+                    labelFont.pixelSize: 16
+                    buttonWidth: 24
+                    textOnly: true
+                    alert: true
+                    activeFocusOnTab: visible
+                    border.width: activeFocus ? 1 : 0
+                    border.color: root.style.accent
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Dismiss reminder notification warning"
+                    Accessible.onPressAction: clicked()
+                    Keys.onSpacePressed: clicked()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: root.reminderService.dismissNotificationError()
                 }
             }
 
@@ -751,6 +947,48 @@ PanelWindow { //qmllint disable uncreatable-type
             z: 300
             active: root.conflictOpen
             sourceComponent: conflictPanelComponent
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            z: 400
+            color: Qt.rgba(0, 0, 0, 0.48)
+            visible: (exportDialog.item as CalendarExportDialog)?.visible === true || (importDialog.item as CalendarZipImportDialog)?.visible === true
+        }
+
+        MouseArea {
+            id: zipOutsidePress
+            anchors.fill: parent
+            z: 90
+            visible: zipControls.expanded
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => mouse.accepted = !zipControls.contains(zipControls.mapFromItem(zipOutsidePress, mouse.x, mouse.y))
+            // Keep the grab through release so the click cannot activate controls underneath.
+            onClicked: zipControls.collapse()
+        }
+
+        Loader {
+            id: exportDialog
+            active: !!root.calendarService.exporter
+            sourceComponent: CalendarExportDialog {
+                parent: panel
+                dim: false
+                appearance: root.appearance
+                exporter: root.calendarService.exporter
+            }
+        }
+
+        Loader {
+            id: importDialog
+            active: !!root.calendarService.zipImporter
+            sourceComponent: CalendarZipImportDialog {
+                parent: panel
+                dim: false
+                appearance: root.appearance
+                importer: root.calendarService.zipImporter
+                conflictService: root.calendarService.conflictService
+            }
+            onLoaded: Qt.callLater(root.reopenZipImport)
         }
     }
 

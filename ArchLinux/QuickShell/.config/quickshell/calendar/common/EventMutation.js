@@ -110,6 +110,13 @@ function normalizeEvent(source, calendars) {
     })
 }
 
+function sameEditableFields(actual, expected) {
+    return !!actual && !!expected
+        && ["calendarId", "title", "description", "location", "allDay", "startMs", "endMs"].every(key => actual[key] === expected[key])
+        && JSON.stringify(actual.reminders) === JSON.stringify(expected.reminders)
+        && JSON.stringify(actual.recurrence || null) === JSON.stringify(expected.recurrence || null)
+}
+
 function validateEvent(eventData, calendars, uid) {
     if (!eventData || typeof eventData !== "object")
         return failure("event", "Event data is required")
@@ -533,6 +540,7 @@ if (typeof module !== "undefined") {
         createEvent,
         deleteEvent,
         normalizeEvent,
+        sameEditableFields,
         normalizeHoliday,
         parseLocalStore,
         parseImportedStore,

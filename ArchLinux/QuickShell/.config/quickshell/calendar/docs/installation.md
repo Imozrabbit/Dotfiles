@@ -1,8 +1,8 @@
 # Installation and updates
 
 Use complete Calendar release packages, not `git pull`, a standalone script from
-`master` or a source build on the client. For launch commands and your first event,
-see the [README](../README.md).
+`master` or a source build on the client. For routine installation, updates and
+launch commands, see the [README](../README.md).
 
 ## Requirements
 
@@ -30,25 +30,8 @@ this does not replace checking the installed application on your desktop.
 
 ## Install
 
-1. Download a **Calendar-specific release** from
-   [Releases](https://github.com/Imozrabbit/Dotfiles/releases), not Dotfiles' unrelated
-   latest release. Obtain both its `.tar.gz` archive and matching `.sha256` file.
-   Unpublished candidates use the matching local files from `dist/releases/`.
-2. Put both files in the same folder and open a terminal there.
-3. Extract into a **new temporary directory outside the installation target** and run
-   the installer from that extracted release.
-
-**Only extract archives from a trusted publisher.** Checksums detect a changed/corrupt
-download, not a compromised publisher. Run the following commands one at a time;
-continue only if each succeeds and the checksum command reports **OK**:
-Examples use `0.1.4`; substitute the filenames of your downloaded release.
-
-```sh
-sha256sum -c calendar-v0.1.4-linux-x86_64.tar.gz.sha256
-mkdir -m 700 calendar-install
-tar -xzf calendar-v0.1.4-linux-x86_64.tar.gz -C calendar-install
-sh calendar-install/calendar/install.sh --archive "$PWD/calendar-v0.1.4-linux-x86_64.tar.gz"
-```
+Follow the [README installation steps](../README.md#install). Unpublished candidates
+use the matching local archive and checksum from `dist/releases/`.
 
 The target is `~/.config/quickshell/calendar`, even when its Quickshell parent is a
 symlink. Fresh installation starts empty (`{"version":1,"profiles":[]}`). It does not
@@ -91,24 +74,15 @@ rechecks them before replacement and cleanup; other Quickshell projects stay unt
 
 ## Update
 
-**On `0.1` or `0.1.1`, use [older updater recovery](#older-updater-recovery) for the
-one-time upgrade to `0.1.2`.** The old running updater does not reload its own code
-when it installs new files.
-
-When updating from `0.1.2` or `0.1.3` to `0.1.4`, make sure `libarchive.so.13`
-is installed first. Those older updaters do not check for it.
-
-On `0.1.2` or later, run from your **active desktop-session terminal**, not a plain SSH session:
-
-```sh
-sh "$HOME/.config/quickshell/calendar/update.sh"
-```
+For routine updates and version-specific prerequisites, see the
+[README](../README.md#update). The old `0.1`/`0.1.1` updater does not reload its own
+code when installing new files; use [older updater recovery](#older-updater-recovery).
 
 Patch `0.1.2` fixes background-service startup checks; it retains the `0.1.1` picker
 fix. It does not change calendar data, service membership or account settings.
 
-The normal updater can discover `0.1.4` once both assets are published under the stable
-GitHub release tag `calendar-v0.1.4`. Never replace a published version's assets:
+The normal updater discovers stable Calendar releases when both assets are published.
+Never replace a published version's assets:
 the updater rejects a same-version package with a different checksum.
 
 For a reviewed local candidate newer than the installed version, keep its adjacent checksum
@@ -174,23 +148,13 @@ cat "$HOME/.config/quickshell/calendar/VERSION"
 
 Expect `0.1.2` after a successful update. Busy background work may safely refuse a new
 update; wait for it to finish rather than deleting locks or forcing service changes.
-Check Calendar/events/sync/reminders before confirming with the installed command below.
+Check Calendar/events/sync/reminders before confirming with the installed command in the README.
 Future updates use the normal installed `update.sh` again.
 
 ### Confirm or roll back
 
-Successful updates keep the previous version. **Open Calendar and verify it first**, then
-approve permanent removal of the old code:
-
-```sh
-sh "$HOME/.config/quickshell/calendar/update.sh" --confirm
-```
-
-Or restore the previous program and owned services, **keeping current calendar data**:
-
-```sh
-sh "$HOME/.config/quickshell/calendar/update.sh" --rollback
-```
+Successful updates keep the previous version. See the [README](../README.md#update)
+to confirm after checking Calendar, or roll back before confirmation.
 
 Rollback does not restore events or undo server changes. Confirmation/rollback run locally
 without downloading scripts. Another update is blocked while `installer/pending.json`
