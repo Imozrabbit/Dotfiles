@@ -31,6 +31,7 @@ ShellRoot {
             // transparency from the start
             color: "transparent"
             surfaceFormat.opaque: false
+            mask: Region {}
 
             // size wraps content
             implicitWidth: content.implicitWidth
