@@ -12,7 +12,7 @@ ShellRoot {
     }
     Variants {
         model: Quickshell.screens
-        PanelWindow {
+        PanelWindow { // qmllint disable uncreatable-type
             id: window
             required property var modelData
             screen: modelData
@@ -41,7 +41,7 @@ ShellRoot {
                 top: true
                 left: true
             }
-            margins {
+            margins { // qmllint disable unqualified unresolved-type
                 top: 15
                 left: 10
             }
