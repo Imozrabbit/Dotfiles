@@ -8,89 +8,60 @@ Item {
     // Strasbourg (adjust if you want)
     property real lat: 48.5734
     property real lon: 7.7521
-    property string city: "Strasbourg"
 
     // Refresh every 15 min
     property int refreshMs: 15 * 60 * 1000
 
-    // State the UI reads
-    property bool ok: false
-    property string error: ""
-    property date lastUpdated: new Date(0)
-
-    // Current
     property real nowTempC: NaN
-    property int nowCode: -1
+    property real minTempC: NaN
+    property real maxTempC: NaN
+    property string conditionIcon: ""
 
-    // 3-day forecast (today + next 2)
-    property var tmaxC: []       // [..]
-    property var tminC: []       // [..]
-    property var codes: []       // [..]
-
-    // Minimal weathercode -> (icon, text)
-    function decode(code) {
+    function weatherIcon(code: var, isNight: bool): string {
         if (code === 0)
-            return {
-                i: " ",
-                t: "Clear"
-            };
+            return isNight ? " " : " ";
         if (code === 1)
-            return {
-                i: " ",
-                t: "Mainly clear"
-            };
+            return isNight ? " " : " ";
         if (code === 2)
-            return {
-                i: " ",
-                t: "Partly cloudy"
-            };
+            return isNight ? " " : " ";
         if (code === 3)
-            return {
-                i: "󰖐 ",
-                t: "Overcast"
-            };
+            return "󰖐 ";
         if (code === 45 || code === 48)
-            return {
-                i: "󰖑 ",
-                t: "Fog"
-            };
-        if (code >= 51 && code <= 57)
-            return {
-                i: " ",
-                t: "Drizzle"
-            };
-        if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82))
-            return {
-                i: " ",
-                t: "Rain"
-            };
-        if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86))
-            return {
-                i: " ",
-                t: "Snow"
-            };
-        if (code >= 95 && code <= 99)
-            return {
-                i: " ",
-                t: "Thunderstorm"
-            };
-        return {
-            i: "",
-            t: "Unknown"
-        };
+            return "󰖑 ";
+        if ([51, 53, 55, 56, 57].includes(code))
+            return isNight ? " " : " ";
+        if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code))
+            return " ";
+        if ([71, 73, 75, 77, 85, 86].includes(code))
+            return " ";
+        if ([95, 96, 97, 99].includes(code))
+            return " ";
+        return "";
     }
 
-    function url() {
-        // Open-Meteo Forecast API:
-        // - current_weather=true for "now"
-        // - daily=weathercode,temp max/min
-        // - forecast_days=1 for today, change this number if need more forecast
-        // Docs: https://open-meteo.com/en/docs
-        return "https://api.open-meteo.com/v1/forecast" + "?latitude=" + lat + "&longitude=" + lon + "&current_weather=true" + "&daily=weathercode,temperature_2m_max,temperature_2m_min" + "&forecast_days=1" + "&timezone=auto";
+    function dailyTemperature(values: var): real {
+        return Array.isArray(values) && Number.isFinite(values[0]) ? values[0] : NaN;
     }
 
-    function refresh() {
-        proc.command = ["sh", "-c", "curl -fsSL '" + url() + "'"];
+    function applyWeather(weather: var): void {
+        const current = weather?.current_weather;
+        const daily = weather?.daily;
+        svc.nowTempC = Number.isFinite(current?.temperature) ? current.temperature : NaN;
+        svc.minTempC = svc.dailyTemperature(daily?.temperature_2m_min);
+        svc.maxTempC = svc.dailyTemperature(daily?.temperature_2m_max);
+        svc.conditionIcon = svc.weatherIcon(current?.weathercode, current?.is_day === 0);
+    }
+
+    function url(): string {
+        return `https://api.open-meteo.com/v1/forecast?latitude=${svc.lat}&longitude=${svc.lon}` + "&current_weather=true&daily=temperature_2m_max,temperature_2m_min" + "&forecast_days=1&timezone=auto";
+    }
+
+    function refresh(): void {
+        if (proc.running)
+            return;
+
+        proc.awaitingExit = true;
+        proc.command = ["curl", "--disable", "-fsSL", "--max-time", "30", svc.url()];
         proc.running = true;
     }
 
@@ -105,26 +76,32 @@ Item {
     Process {
         id: proc
 
+        property bool awaitingExit: false
+
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const o = JSON.parse(text);
+            id: response
+        }
 
-                    svc.nowTempC = o.current_weather?.temperature ?? NaN;
-                    svc.nowCode = o.current_weather?.weathercode ?? -1;
+        onExited: (exitCode, exitStatus) => {
+            proc.awaitingExit = false;
+            if (exitCode !== 0 || exitStatus !== 0) {
+                svc.applyWeather(null);
+                return;
+            }
 
-                    const d = o.daily;
-                    svc.tmaxC = d?.temperature_2m_max ?? [];
-                    svc.tminC = d?.temperature_2m_min ?? [];
-                    svc.codes = d?.weathercode ?? [];
+            try {
+                const weather = JSON.parse(response.text);
+                svc.applyWeather(weather?.error === true ? null : weather);
+            } catch (_) {
+                svc.applyWeather(null);
+            }
+        }
 
-                    svc.ok = true;
-                    svc.error = "";
-                    svc.lastUpdated = new Date();
-                } catch (_) {
-                    svc.ok = false;
-                    svc.error = "parse error";
-                }
+        onRunningChanged: {
+            // A failed start emits runningChanged without exited.
+            if (!proc.running && proc.awaitingExit) {
+                proc.awaitingExit = false;
+                svc.applyWeather(null);
             }
         }
     }

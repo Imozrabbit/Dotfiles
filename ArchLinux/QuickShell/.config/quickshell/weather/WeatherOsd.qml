@@ -15,8 +15,7 @@ Variants {
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
-        focusable: false
+        mask: Region {}
 
         anchors {
             top: true
@@ -27,8 +26,8 @@ Variants {
             right: 22 // Match the clock date's right edge and desktop-status.
         }
 
-        width: 260
-        height: 40
+        implicitWidth: 260
+        implicitHeight: 40
         color: "transparent"
         surfaceFormat.opaque: false
 
@@ -37,7 +36,6 @@ Variants {
         }
 
         RowLayout {
-            id: line
             anchors.centerIn: parent
             width: parent.width
             height: 35
@@ -53,14 +51,14 @@ Variants {
 
             Text {
                 Layout.alignment: Qt.AlignVCenter
-                text: wx.decode(wx.nowCode).i + "   "
+                text: wx.conditionIcon + "   "
                 color: "#e6e1e1e2"
                 font.pixelSize: 22
             }
 
             Text {
                 Layout.alignment: Qt.AlignVCenter
-                text: isNaN(wx.tminC[0]) ? "--" : Math.round(wx.tminC[0]) + "°"
+                text: isNaN(wx.minTempC) ? "--" : Math.round(wx.minTempC) + "°"
                 color: "#e6e1e1e2"
                 font.family: "BigBlueTermPlus Nerd Font"
                 font.pixelSize: 22
@@ -74,11 +72,13 @@ Variants {
                 radius: 6
                 color: "#2c2c2e80"
 
-                // current position as fill, clamped to [0..1]
-                property real minT: wx.tminC[0]
-                property real maxT: wx.tmaxC[0]
-                property real nowT: wx.nowTempC
-                property real p: (isNaN(minT) || isNaN(maxT) || isNaN(nowT) || maxT === minT) ? 0 : Math.max(0, Math.min(1, (nowT - minT) / (maxT - minT)))
+                readonly property real fillFraction: {
+                    const min = wx.minTempC;
+                    const range = wx.maxTempC - min;
+                    if (!Number.isFinite(range) || range <= 0 || !Number.isFinite(wx.nowTempC))
+                        return 0;
+                    return Math.max(0, Math.min(1, (wx.nowTempC - min) / range));
+                }
 
                 Rectangle {
                     anchors.left: parent.left
@@ -86,14 +86,14 @@ Variants {
                     height: parent.height
                     radius: parent.radius
                     color: "#e6e1e1e2"
-                    width: parent.width * parent.p
+                    width: parent.width * parent.fillFraction
                 }
             }
 
             Text {
                 id: maxTemperature
                 Layout.alignment: Qt.AlignVCenter
-                text: " " + ((isNaN(wx.tmaxC[0]) ? "--" : Math.round(wx.tmaxC[0]))) + "°"
+                text: " " + (isNaN(wx.maxTempC) ? "--" : Math.round(wx.maxTempC) + "°")
                 color: "#e6e1e1e2"
                 font.family: "BigBlueTermPlus Nerd Font"
                 font.pixelSize: 22
