@@ -14,14 +14,23 @@ Singleton {
 
     Process {
         id: memProc
-        command: ["sh", "-c", "awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {if (t>0) printf \"%.6f\\n\", (t-a)/t; else print \"0\"}' /proc/meminfo"]
+        command: ["awk", `$1 == "MemTotal:" { total = $2 }
+             $1 == "MemAvailable:" { available = $2 }
+             END {
+                 if (total ~ /^[0-9]+$/ && available ~ /^[0-9]+$/ && total > 0 && available <= total)
+                     printf "%.6f\\n", (total - available) / total
+             }`, "/proc/meminfo"]
         running: false
 
         stdout: StdioCollector {
             onStreamFinished: {
-                const v = Number(this.text.trim());
-                if (isFinite(v))
-                    root.used01 = Math.max(0, Math.min(1, v));
+                const output = this.text.trim();
+                if (output === "")
+                    return;
+
+                const value = Number(output);
+                if (value >= 0 && value <= 1)
+                    root.used01 = value;
             }
         }
     }
@@ -30,6 +39,7 @@ Singleton {
         interval: 1000
         running: true
         repeat: true
+        triggeredOnStart: true
         onTriggered: memProc.running = true
     }
 }

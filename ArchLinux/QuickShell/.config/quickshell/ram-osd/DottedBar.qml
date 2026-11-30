@@ -24,7 +24,6 @@ Item {
             model: root.dots
             Rectangle {
                 required property int index
-                // Fill from top to bottom
                 readonly property bool active: (index >= root.dots - root.filled)
                 width: root.w
                 height: root.h

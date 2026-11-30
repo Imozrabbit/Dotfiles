@@ -8,13 +8,12 @@ ShellRoot {
     property string targetScreenName: "HDMI-A-1"
 
     Variants {
-        model: Quickshell.screens
+        model: Quickshell.screens.filter(screen => screen.name === root.targetScreenName)
 
-        PanelWindow {
+        PanelWindow { // qmllint disable uncreatable-type
             required property var modelData
             screen: modelData
             WlrLayershell.namespace: "ram-osd"
-            visible: (modelData.name === root.targetScreenName)
 
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
@@ -27,7 +26,7 @@ ShellRoot {
                 top: true
                 left: true
             }
-            margins {
+            margins { // qmllint disable unqualified unresolved-type
                 top: 20
             }
 
