@@ -54,8 +54,12 @@ Scope {
     onSelectedPlanChanged: root.invalidateReading()
     onEnabledChanged: root.invalidateReading()
     onResetDueChanged: {
-        if (root.resetDue)
-            Qt.callLater(root.refreshAfterReset);
+        if (!root.resetDue)
+            return;
+        if (root.lastAttemptAt < root.nextResetAt)
+            root.refreshAfterReset();
+        else if (root.queryPending)
+            root.available = false;
     }
 
     function reconcileSelection() {
@@ -79,11 +83,10 @@ Scope {
     }
 
     function refreshAfterReset() {
-        if (!root.resetDue)
-            return;
+        root.generation++;
         root.available = false;
         root.error = "Reset due; refreshing quota";
-        root.refresh(true);
+        Qt.callLater(root.refresh, true);
     }
 
     function refresh(force) {
@@ -109,8 +112,14 @@ Scope {
         watchdog.stop();
         root.queryPending = false;
         if (root.queryGeneration !== root.generation) {
-            // Finish an in-flight renewal, but discard its reading after a selection change.
+            // Let renewal finish before discarding a superseded reading.
             Qt.callLater(root.refresh, true);
+            return;
+        }
+        const resetAt = root.nextResetAt;
+        // The process can finish before SystemClock reports the reset.
+        if (resetAt > root.lastAttemptAt && resetAt <= Date.now()) {
+            root.refreshAfterReset();
             return;
         }
         if (root.timedOut)
@@ -122,6 +131,8 @@ Scope {
             return;
         }
         root.snapshot = data;
+        if (root.queryGeneration !== root.generation)
+            return;
         root.error = "";
         root.available = true;
     }

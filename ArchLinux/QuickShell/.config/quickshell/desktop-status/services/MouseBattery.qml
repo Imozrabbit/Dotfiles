@@ -10,7 +10,6 @@ Scope {
     property bool available: false
     property int percentage: -1
     property bool charging: false
-    property string connection: ""
     property string error: "No reading available"
     property double lastAttemptAt: 0
     property bool queryPending: false
@@ -23,7 +22,6 @@ Scope {
         root.available = false;
         root.percentage = -1;
         root.charging = false;
-        root.connection = "";
         root.error = reason;
     }
 
@@ -54,7 +52,6 @@ Scope {
         }
         root.percentage = status.battery;
         root.charging = status.charging;
-        root.connection = status.connection;
         root.error = "";
         root.available = true;
     }

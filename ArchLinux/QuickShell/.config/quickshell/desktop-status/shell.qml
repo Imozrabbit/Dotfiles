@@ -10,7 +10,13 @@ ShellRoot {
     id: root
 
     property Config config: Config {}
-    readonly property bool hasTargetScreen: Quickshell.screens.some(screen => screen.name === root.config.targetScreenName)
+    readonly property ShellScreen targetScreen: Quickshell.screens.find(screen => screen.name === root.config.targetScreenName) ?? null
+    readonly property real clockRight: root.config.clockLeft + Math.max(largeClockMetrics.advanceWidth("88"), secondClockMetrics.advanceWidth("88"))
+    readonly property real clockBottom: root.config.clockTop + largeClockMetrics.height * 2 + secondClockMetrics.height + root.config.clockLineSpacing * 2
+    readonly property real availableWidth: (root.targetScreen?.width ?? 0) - root.config.rightMargin - root.clockRight - root.config.clockGap
+    readonly property real availableHeight: Math.min(root.clockBottom, root.targetScreen?.height ?? 0) - root.config.topMargin
+    readonly property bool panelFits: root.targetScreen !== null && root.availableWidth > 0 && root.availableHeight > 0
+    readonly property bool micEnabled: root.panelFits && root.config.micBatteryEnabled
     readonly property Services.DjiMicBattery micService: micLoader.item as Services.DjiMicBattery
 
     SystemClock {
@@ -31,28 +37,27 @@ ShellRoot {
 
     Services.OpenAiUsage {
         id: openAiQuota
-        enabled: root.hasTargetScreen && root.config.quotaEnabled
+        enabled: root.panelFits && root.config.quotaEnabled
         plans: root.config.quotaPlans
         currentDate: clock.date
     }
     LazyLoader {
         id: mouseLoader
-        active: root.hasTargetScreen && root.config.mouseBatteryEnabled
+        active: root.panelFits && root.config.mouseBatteryEnabled
         Services.MouseBattery {}
     }
     LazyLoader {
         id: micLoader
-        active: root.hasTargetScreen && root.config.micBatteryEnabled || (root.micService?.queryPending ?? false)
+        active: root.micEnabled || (root.micService?.queryPending ?? false)
         Services.DjiMicBattery {
-            enabled: root.hasTargetScreen && root.config.micBatteryEnabled
+            enabled: root.micEnabled
         }
     }
 
     Variants {
-        model: Quickshell.screens.filter(screen => screen.name === root.config.targetScreenName)
+        model: root.targetScreen ? [root.targetScreen] : []
 
-        PanelWindow {
-            id: window
+        PanelWindow { // qmllint disable uncreatable-type
             required property var modelData
             screen: modelData
 
@@ -69,19 +74,14 @@ ShellRoot {
                 top: true
                 right: true
             }
-            margins {
+            margins { // qmllint disable unqualified unresolved-type
                 top: root.config.topMargin
                 right: root.config.rightMargin
             }
 
-            readonly property real clockRight: root.config.clockLeft + Math.max(largeClockMetrics.advanceWidth("88"), secondClockMetrics.advanceWidth("88"))
-            readonly property real clockBottom: root.config.clockTop + largeClockMetrics.height * 2 + secondClockMetrics.height + root.config.clockLineSpacing * 2
-            readonly property real availableWidth: window.modelData.width - root.config.rightMargin - window.clockRight - root.config.clockGap
-            readonly property real availableHeight: Math.min(window.clockBottom, window.modelData.height) - root.config.topMargin
-
-            visible: window.availableWidth > 0 && window.availableHeight > 0 && (root.config.quotaEnabled || root.config.mouseBatteryEnabled || root.config.micBatteryEnabled)
-            implicitWidth: Math.max(1, Math.min(root.config.columnWidth, window.availableWidth))
-            implicitHeight: Math.max(1, Math.min(panel.implicitHeight, window.availableHeight))
+            visible: root.panelFits && (root.config.quotaEnabled || root.config.mouseBatteryEnabled || root.config.micBatteryEnabled)
+            implicitWidth: Math.max(1, Math.min(root.config.columnWidth, root.availableWidth))
+            implicitHeight: Math.max(1, Math.min(panel.implicitHeight, root.availableHeight))
 
             Ui.StatusPanel {
                 id: panel

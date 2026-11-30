@@ -16,6 +16,7 @@ import "@ROOT@/services" as Services
 Scope {
     id: fixture
     property int step: 0
+    property date now: new Date()
 
     PersistentProperties {
         id: checkpoint
@@ -27,7 +28,7 @@ Scope {
     }
     Services.OpenAiUsage {
         id: quota
-        currentDate: new Date()
+        currentDate: fixture.now
         plans: config.quotaPlans
     }
 
@@ -38,12 +39,21 @@ Scope {
 
     function advance() {
         if (checkpoint.reloadRequested) {
-            if (fixture.step !== 0 || !quota.available)
-                return;
-            expect(quota.selectedPlan === "business" && quota.snapshot.plan === "business",
-                   "Soft reload lost the selected plan although it is still allowed");
-            console.info("PASS: plan selection and reload");
-            Qt.quit();
+            if (fixture.step === 0 && quota.available) {
+                expect(quota.selectedPlan === "business" && quota.snapshot.plan === "business",
+                       "Soft reload lost the selected plan although it is still allowed");
+                const resetAt = quota.snapshot.fiveHour.resetAt;
+                expect(resetAt > fixture.now.getTime(), "Fixture must have a pending reset");
+                fixture.step = 1;
+                quota.refresh(true);
+                expect(quota.queryPending, "Query must be pending when quota resets");
+                fixture.now = new Date(resetAt);
+            } else if (fixture.step === 1 && quota.available) {
+                expect(quota.snapshot.fiveHour.usedPercent === 6,
+                       "Pre-reset quota result was displayed instead of starting a new query");
+                console.info("PASS: plan selection, reload and reset during a query");
+                Qt.quit();
+            }
             return;
         }
         if (fixture.step === 0) {
@@ -108,16 +118,17 @@ plan = sys.argv[1]
 assert plan in ("plus", "business")
 if count == 1:
     time.sleep(0.3)
+fetched_at = time.time_ns() // 1_000_000
 print(json.dumps({
-    "plan": plan, "allowed": True, "limitReached": False, "fetchedAt": 1800000000000,
-    "fiveHour": {"usedPercent": count, "resetAt": None}, "weekly": None,
+    "plan": plan, "fetchedAt": fetched_at,
+    "fiveHour": {"usedPercent": count, "resetAt": fetched_at + 60000 if count == 4 else None}, "weekly": None,
 }))
 '''
 
 
 def check():
     root = Path(__file__).resolve().parents[1]
-    tmp = root / "tmp/openai-quota"
+    tmp = root / "tmp/desktop-status-tests"
     tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
     with TemporaryDirectory(prefix="selection-", dir=tmp) as directory:
         private = Path(directory)
@@ -127,7 +138,7 @@ def check():
             path = private / name
             path.mkdir(mode=0o700)
             env[name] = str(path)
-        env.update(QT_QPA_PLATFORM="offscreen", QML_DISABLE_DISK_CACHE="1")
+        env.update(QT_QPA_PLATFORM="offscreen", QML_DISABLE_DISK_CACHE="1", QS_NO_RELOAD_POPUP="1")
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
         (private / "scripts").mkdir()
@@ -138,8 +149,8 @@ def check():
             result = subprocess.run(["quickshell", "-p", str(private), "--no-color"], cwd=private,
                                     env=env, capture_output=True, text=True, timeout=10)
             output = result.stdout + result.stderr
-            assert result.returncode == 0 and "PASS: plan selection and reload" in output, output
-        print("PASS: default and restart, validation, cycling, stale results, config changes, soft reload")
+            assert result.returncode == 0 and "PASS: plan selection, reload and reset during a query" in output, output
+        print("PASS: default and restart, plan changes, soft reload, reset superseding an in-flight query")
 
 
 if __name__ == "__main__":

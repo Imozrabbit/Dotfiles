@@ -114,7 +114,7 @@ def credentials_checks(module, directory, usage):
                      f"{SESSION_COOKIE}=single", "_account=; Max-Age=-1"),
             response({**usage, "account_id": None}),
         ]) as opened:
-            assert collect("plus", path)["allowed"]
+            assert collect("plus", path)["fiveHour"]["usedPercent"] == 18
             assert list(requests(opened))[0] == (
                 SESSION_URL, None, None, f"{SESSION_COOKIE}.0=new-zero; {SESSION_COOKIE}.1=new-one; _account=new-account",
             )
@@ -211,12 +211,11 @@ def check():
     module = runpy.run_path(str(root / "scripts/openai_usage.py"))
     normalize = module["normalize_usage"]
     payload = {
-        "rate_limit": {"allowed": True, "limit_reached": False, "primary_window": {
+        "rate_limit": {"primary_window": {
             "limit_window_seconds": 18000, "used_percent": 18, "reset_at": 1800005040,
         }},
-        "rate_limit_reset_credits": {"available_count": 2},
     }
-    tmp = root / "tmp/openai-quota"
+    tmp = root / "tmp/desktop-status-tests"
     tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
     with TemporaryDirectory(prefix="credentials-", dir=tmp) as directory:
         credentials_checks(module, Path(directory), payload)
@@ -232,7 +231,6 @@ def check():
         result = normalize(payload, 1800000000000)
         assert result.get("creditBalance") == expected, (balance, result)
         assert result["fiveHour"]["usedPercent"] == 18
-        assert result["bankedResets"] == 2, "Reset credits are separate from balance"
 
     for credits in (None, [], "invalid", {}):
         payload["credits"] = credits

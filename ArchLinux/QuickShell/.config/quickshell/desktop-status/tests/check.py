@@ -12,7 +12,7 @@ import tempfile
 
 def check(include_siblings=False):
     root = Path(__file__).resolve().parents[1]
-    tmp = root / "tmp/openai-quota"
+    tmp = root / "tmp/desktop-status-tests"
     tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Isolation must precede Qt imports/application creation.
     with tempfile.TemporaryDirectory(prefix="panel-", dir=tmp) as private:
@@ -63,6 +63,11 @@ def check(include_siblings=False):
         shell = (root / "shell.qml").read_text()
         visible_binding = re.search(r"^\s*visible:\s*(.+)$", shell, re.MULTILINE).group(1)
         height_binding = re.search(r"^\s*implicitHeight:\s*(.+)$", shell, re.MULTILINE).group(1)
+        quota_enabled, mic_enabled = re.findall(r"^\s*enabled:\s*(.+)$", shell, re.MULTILINE)
+        mouse_active, mic_active = re.findall(r"^\s*active:\s*(.+)$", shell, re.MULTILINE)
+        root_geometry = "\n".join(re.findall(r"^    readonly property (?:bool|real|ShellScreen) .+$", shell, re.MULTILINE))
+        root_geometry = root_geometry.replace("ShellScreen", "QtObject").replace("Quickshell.screens", "window.screens")
+        clock_metrics = "\n".join(re.findall(r"^    FontMetrics \{[\s\S]*?\n    \}", shell, re.MULTILINE))
         startup = create(root / "tests/startup.qml", {"config": config}, source=f'''
 import QtQuick
 import QtQuick.Window
@@ -71,9 +76,29 @@ import "{(root / 'ui').as_uri()}" as Ui
 Window {{
     id: window
     required property Desktop.Config config
-    property real availableWidth: 260
-    property real availableHeight: 240
-    QtObject {{ id: root; property Desktop.Config config: window.config }}
+    property alias screenWidth: monitor.width
+    property alias screenHeight: monitor.height
+    property bool screenConnected: true
+    property alias micPending: mic.queryPending
+    property list<QtObject> screens: screenConnected ? [monitor] : []
+    readonly property bool quotaEnabled: {quota_enabled}
+    readonly property bool mouseActive: {mouse_active}
+    readonly property bool micActive: {mic_active}
+    readonly property bool micEnabled: {mic_enabled}
+    QtObject {{
+        id: monitor
+        property string name: window.config.targetScreenName
+        property int width: 1024
+        property int height: 768
+    }}
+    QtObject {{ id: mic; property bool queryPending: false }}
+    QtObject {{
+        id: root
+        property Desktop.Config config: window.config
+        property QtObject micService: mic
+        {root_geometry}
+    }}
+    {clock_metrics}
     visible: {visible_binding}
     width: 260
     height: {height_binding}
@@ -90,6 +115,23 @@ Window {{
 ''')
         QTest.qWait(50)
         assert startup.isVisible() and startup.height() > 1, "Surface must show before its first layout polish"
+        collector_flags = ("quotaEnabled", "mouseActive", "micActive", "micEnabled")
+        assert all(startup.property(name) for name in collector_flags)
+        for size, normal in (("screenWidth", 1024), ("screenHeight", 768)):
+            startup.setProperty(size, 1)
+            QTest.qWait(20)
+            assert not startup.isVisible()
+            assert not any(startup.property(name) for name in collector_flags), "Hidden surface must not start collectors"
+            startup.setProperty(size, normal)
+            QTest.qWait(20)
+            assert startup.isVisible() and all(startup.property(name) for name in collector_flags)
+        startup.setProperty("micPending", True)
+        startup.setProperty("screenConnected", False)
+        QTest.qWait(20)
+        assert not startup.isVisible() and startup.property("micActive") and not startup.property("micEnabled")
+        startup.setProperty("micPending", False)
+        assert not any(startup.property(name) for name in collector_flags)
+        startup.setProperty("screenConnected", True)
         for name in ("quotaEnabled", "mouseBatteryEnabled", "micBatteryEnabled"):
             config.setProperty(name, False)
         QTest.qWait(20)
@@ -107,10 +149,9 @@ Window {{
             "quotaService": {"available": True, "error": "", "snapshot": {
                 "weekly": {"usedPercent": 66, "resetAt": now + 194400000},
                 "fiveHour": {"usedPercent": 18, "resetAt": now + 5040000},
-                "bankedResets": 2, "creditBalance": 1286, "fetchedAt": now, "plan": "plus", "allowed": True, "limitReached": False,
+                "creditBalance": 1286, "fetchedAt": now, "plan": "plus",
             }},
-            "mouseService": {"available": True, "percentage": 79, "charging": True,
-                             "connection": "wired", "error": ""},
+            "mouseService": {"available": True, "percentage": 79, "charging": True, "error": ""},
             "micService": {"available": True, "error": "", "transmitters": [
                 {"id": "tx1", "level": 1, "charging": False},
                 {"id": "tx2", "level": 7, "charging": True},
@@ -365,7 +406,7 @@ Item {{
                     panel.setProperty("quotaService", quota)
                     panel.setProperty("mouseService", engine.evaluate("(" + json.dumps({
                         "available": mouse is not None, "percentage": mouse or 0,
-                        "charging": mouse == 50, "connection": "wired", "error": "",
+                        "charging": mouse == 50, "error": "",
                     }) + ")"))
                     panel.setProperty("micService", engine.evaluate("(" + json.dumps({
                         "available": True, "error": "", "transmitters": [{
@@ -409,7 +450,7 @@ Item {{
             item.deleteLater()
         app.sendPostedEvents(None, QEvent.DeferredDelete)
         del window, engine, app
-        print("PASS: startup, module switches, reset countdowns, credits, quota/battery states, click-only refresh, bounded layout")
+        print("PASS: startup, collector gating, module switches, reset countdowns, credits, battery states, click-only refresh, bounded layout")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Collector regressions using fake USB only; never read real devices or OAuth."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import signal
 import subprocess
@@ -13,6 +15,45 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKET = "5556000600000000005b030000000300000000000020000000000000000000000000000000000000000000000000000000000000020100000000000a000000000000000000000000000000000000000000000000d55c"
+
+
+def parser_checks(env):
+    parse_mouse = runpy.run_path(str(ROOT / "scripts/wlmouse.py"))["parse_response"]
+    frame = bytes.fromhex("00 a1 00 02 02 00 83")
+    assert parse_mouse(frame + bytes([0, 0])) == (0, False)
+    assert parse_mouse(frame + bytes([1, 100])) == (100, True)
+    for invalid in (frame, frame + bytes([0, 101]), b"\0" * 9):
+        assert parse_mouse(invalid) is None
+
+    code = r'''
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+function load(name) {
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(`services/${name}Parser.js`, "utf8"), context);
+    return context.parseStatus;
+}
+const mouse = load("MouseBattery");
+const goodMouse = {battery: 100, charging: true, connection: "wired"};
+assert.deepEqual({...mouse(JSON.stringify(goodMouse))}, {battery: 100, charging: true});
+assert.equal(mouse(JSON.stringify({battery: 0, charging: false, connection: "wireless"})).battery, 0);
+assert.equal(mouse("{"), null);
+for (const fields of [{battery: -1}, {battery: 101}, {battery: 0.5}, {charging: 1}, {connection: "unknown"}])
+    assert.equal(mouse(JSON.stringify({...goodMouse, ...fields})), null);
+
+const mic = load("DjiMicBattery");
+const goodMic = {tx1: {level: 1, charging: false}, tx2: {level: 7, charging: true}, tx3: {level: null, charging: true}};
+const transmitters = mic(JSON.stringify({transmitters: goodMic}));
+assert.deepEqual(Array.from(transmitters, ({id, level, charging}) => [id, level, charging]),
+                 [["tx1", 1, false], ["tx2", 7, true], ["tx3", null, true]]);
+assert.equal(mic("{"), null);
+for (const tx1 of [{level: 0, charging: false}, {level: 8, charging: false}, {level: 1, charging: 1}])
+    assert.equal(mic(JSON.stringify({transmitters: {tx1}})), null);
+assert.equal(mic(JSON.stringify({transmitters: {tx5: goodMic.tx1}})), null);
+'''
+    subprocess.run(["node", "-e", code], cwd=ROOT, env=env, check=True)
+    print("PASS: battery parsers handle bounds, malformed input, and charging state")
 
 
 def cooldowns(env):
@@ -96,12 +137,10 @@ def dispose_resources(device): trace('disposed')
     env = {**env, 'PYTHONPATH': str(modules.parent)}
     script = ROOT / 'scripts/dji-mic-battery.py'
     processes = []
-    logs = []
     gates = []
 
     def case(name, mode='wait', hold_cleanup=False):
         log = private / f'{name}.jsonl'
-        logs.append(log)
         gate = private / f'{name}.gate'
         if hold_cleanup:
             gates.append(gate)
@@ -168,16 +207,27 @@ import Quickshell
 import Quickshell.Io
 import "services" as Services
 Scope {
+    FileView {
+        id: stopFile
+        path: Quickshell.shellPath("stop")
+        watchChanges: true
+        onFileChanged: stopFile.reload()
+        onLoaded: {
+            if (stopFile.text() === "stop")
+                Qt.quit();
+        }
+    }
     Services.DjiMicBattery {}
-    IpcHandler { target: "fixture"; function stop(): void { Qt.quit(); } }
 }
 ''')
+        stop = config / 'stop'
         for name, mode, operation in (('qs-reading', 'wait', 'reading'), ('qs-cleanup', 'success', 'release-start')):
+            stop.write_text('run')
             log, settings = case(name, mode, hold_cleanup=mode == 'success')
             proc = launch(['quickshell', '-p', str(config), '--no-color'], settings)
             wait_for(log, operation)
-            command = ['quickshell', '-p', str(config), 'ipc', 'call', 'fixture', 'stop']
-            subprocess.run(command, env=settings, check=True, capture_output=True, text=True, timeout=5)
+            # The project-local runtime path is too long for a Unix IPC socket.
+            stop.write_text('stop')
             out, err = proc.communicate(timeout=5)
             assert proc.returncode == 0, out + err
             if settings['DJI_TEST_CLEANUP_GATE']:
@@ -190,45 +240,30 @@ Scope {
         for proc in processes:
             if proc.poll() is None:
                 proc.kill()
-            proc.wait(timeout=5)
-        # Stop only remaining workers belonging to this private fake backend.
-        pids = {event['pid'] for log in logs for event in events(log)}
-
-        def fixture_alive(pid):
-            try:
-                directory = Path('/proc', str(pid))
-                environment = (directory / 'environ').read_bytes()
-                state = (directory / 'stat').read_text().split(') ', 1)[1].split()[0]
-                return state != 'Z' and any(str(log).encode() in environment for log in logs)
-            except (FileNotFoundError, ProcessLookupError):
-                return False
-
-        for pid in pids:
-            if not fixture_alive(pid):
-                continue
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                continue
-            deadline = time.monotonic() + 3
-            while fixture_alive(pid) and time.monotonic() < deadline:
-                time.sleep(0.01)
-            if fixture_alive(pid):
-                os.kill(pid, signal.SIGKILL)
         for proc in processes:
             proc.communicate(timeout=5)
+        # Detached workers see their parent exit and release this private lock after cleanup.
+        lock = Path(env['XDG_RUNTIME_DIR']) / 'quickshell-dji-mic-mini.lock'
+        if lock.exists():
+            with lock.open() as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX)
 
 
 def check():
-    with tempfile.TemporaryDirectory(prefix='desktop-status-collectors-', dir='/tmp/opencode') as directory:
+    tmp = ROOT / 'tmp/desktop-status-tests'
+    tmp.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix='collectors-', dir=tmp) as directory:
         private = Path(directory)
         env = os.environ.copy()
-        for name in ('XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'TMPDIR', 'XDG_RUNTIME_DIR'):
+        for name in ('HOME', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'TMPDIR', 'XDG_RUNTIME_DIR'):
             path = private / name
             path.mkdir(mode=0o700)
             env[name] = str(path)
         env.update(QT_QPA_PLATFORM='offscreen', QML_DISABLE_DISK_CACHE='1', PYTHONDONTWRITEBYTECODE='1')
-        env.pop('WAYLAND_DISPLAY', None)
+        for name in ('WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS'):
+            env.pop(name, None)
+        if not sys.argv[1:]:
+            parser_checks(env)
         if sys.argv[1:] != ['usb']:
             cooldowns(env)
         if sys.argv[1:] != ['cooldowns']:

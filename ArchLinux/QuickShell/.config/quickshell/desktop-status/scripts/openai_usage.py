@@ -43,7 +43,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def normalize_usage(payload, fetched_at):
     limit = payload.get("rate_limit") if isinstance(payload, dict) else None
-    if not isinstance(limit, dict) or not isinstance(limit.get("allowed"), bool) or not isinstance(limit.get("limit_reached"), bool):
+    if not isinstance(limit, dict):
         raise QuotaError("Unexpected OpenAI quota response")
     windows = {}
     for key in ("primary_window", "secondary_window"):
@@ -66,10 +66,6 @@ def normalize_usage(payload, fetched_at):
         windows[duration] = {"usedPercent": used, "resetAt": reset * 1000 if reset is not None else None}
     if not windows:
         raise QuotaError("Five-hour and weekly quotas unavailable")
-    resets = payload.get("rate_limit_reset_credits")
-    count = resets.get("available_count") if isinstance(resets, dict) else None
-    if type(count) is not int or not 0 <= count <= 9007199254740991:
-        count = None
     credits = payload.get("credits")
     balance = credits.get("balance") if isinstance(credits, dict) else None
     try:
@@ -78,11 +74,8 @@ def normalize_usage(payload, fetched_at):
     except InvalidOperation:
         balance = None
     return {
-        "allowed": limit["allowed"],
-        "limitReached": limit["limit_reached"],
         "fiveHour": windows.get(18000),
         "weekly": windows.get(604800),
-        "bankedResets": count,
         "creditBalance": balance,
         "fetchedAt": fetched_at,
     }
