@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -46,7 +47,8 @@ Scope {
     //     1.25 = 125%
     //
     // Volume is therefore not guaranteed to remain between 0 and 1.
-    readonly property real volume: root.audio?.volume ?? 0.0
+    // Use the first channel to match wpctl on unbalanced outputs.
+    readonly property real volume: root.audio?.volumes?.[0] ?? 0.0
     readonly property bool muted: root.audio?.muted ?? false
     readonly property int volumePercent: Math.round(root.volume * 100)
 
@@ -105,9 +107,8 @@ Scope {
     // follows a new audio object when the default sink changes.
     Connections {
         target: root.audio
-        ignoreUnknownSignals: true
 
-        function onVolumeChanged(): void {
+        function onVolumesChanged(): void {
             root.revealOsd();
         }
 
@@ -135,19 +136,20 @@ Scope {
     LazyLoader {
         active: root.shouldShowOsd
 
-        PanelWindow {
-            id: osdWindow
-
+        PanelWindow { // qmllint disable uncreatable-type
             // This namespace helps compositors and debugging tools identify the
             // layer-shell surface.
             WlrLayershell.namespace: "volume-osd"
+            WlrLayershell.layer: WlrLayer.Overlay
 
             // Only the bottom edge is anchored, so the compositor places the OSD
             // horizontally in the center.
             anchors.bottom: true
 
             // Scale the bottom margin based on the monitor's height.
+            // qmllint disable unqualified unresolved-type
             margins.bottom: Math.round(screen.height / 30)
+            // qmllint enable unqualified unresolved-type
 
             // Do not reserve desktop space. Normal windows may occupy the area
             // underneath the temporary OSD.
@@ -193,8 +195,6 @@ Scope {
                     //------------------------------------------------------------------
 
                     Rectangle {
-                        id: volumeTrough
-
                         // Consume all horizontal space not used by the icon and
                         // percentage label.
                         Layout.fillWidth: true
@@ -216,8 +216,6 @@ Scope {
                         //----------------------------------------------------------------
 
                         Rectangle {
-                            id: volumeFill
-
                             anchors {
                                 left: parent.left
                                 top: parent.top
@@ -265,6 +263,6 @@ Scope {
                     }
                 }
             }
-        }
+        } // qmllint enable uncreatable-type
     }
 }
