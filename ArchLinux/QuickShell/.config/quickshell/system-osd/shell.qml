@@ -5,12 +5,16 @@ import Quickshell
 import Quickshell.Wayland
 
 Scope {
+    id: root
+
+    readonly property var targetScreens: Quickshell.screens.filter(screen => screen.name === "HDMI-A-1")
+
     HWInfoProvider {
         id: hw
+        monitoring: root.targetScreens.length > 0
     }
     Variants {
-        //model: Quickshell.screens.filter(s => s.name === "DP-2")
-        model: Quickshell.screens.filter(s => s.name === "HDMI-A-1")
+        model: root.targetScreens
         PanelWindow {
             id: space
             required property var modelData
@@ -33,11 +37,6 @@ Scope {
 
             Item {
                 anchors.fill: parent
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 22
-                    color: "transparent"
-                }
                 ColumnLayout {
                     anchors.fill: parent
                     //------------------------------         CPU         ------------------------------//
@@ -90,8 +89,6 @@ Scope {
                                     barHeight: 8
                                     value: hw.cpuUsage01
                                     wattage: hw.cpuPkgWatt
-                                    minValue: 0
-                                    maxValue: hw.maxMHz
                                     graphSamples: hw.effSamples
                                 }
                             }
@@ -135,9 +132,8 @@ Scope {
                                     value: hw.gpuUsage01
                                     wattage: hw.gpuPowerW
                                     voltage: hw.gpuVoltText
-                                    minValue: 0
-                                    maxValue: hw.gpuSclkMaxMHz
                                     graphSamples: hw.gpuSclkSamples
+                                    graphFixedScale: true
                                 }
                             }
                             //--------------------           Gauge           --------------------//

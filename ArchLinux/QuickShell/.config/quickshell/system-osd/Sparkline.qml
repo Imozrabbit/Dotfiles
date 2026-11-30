@@ -5,8 +5,7 @@ Canvas {
     id: s
     // Public API
     property var samples: []          // array of numbers
-    property real minValue: NaN       // optional manual scaling
-    property real maxValue: NaN
+    property bool fixedScale: false   // 0–1 for normalized samples
     property color lineColor
     property real lineWidth
 
@@ -14,39 +13,23 @@ Canvas {
     property int pad: 2
 
     onSamplesChanged: requestPaint()
+    onFixedScaleChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
-    function _min(arr) {
-        var m = Infinity;
-        for (var i = 0; i < arr.length; i++)
-            if (arr[i] < m)
-                m = arr[i];
-        return m;
-    }
-    function _max(arr) {
-        var m = -Infinity;
-        for (var i = 0; i < arr.length; i++)
-            if (arr[i] > m)
-                m = arr[i];
-        return m;
-    }
-
     onPaint: {
-        var ctx = getContext("2d");
+        const ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
 
-        var n = samples.length;
+        const n = samples.length;
         if (n < 2)
             return;
-        var minV = isNaN(minValue) ? _min(samples) : minValue;
-        var maxV = isNaN(maxValue) ? _max(samples) : maxValue;
-        var range = maxV - minV;
-        if (range <= 0)
-            range = 1;
+        const minV = fixedScale ? 0 : Math.min(...samples);
+        const maxV = fixedScale ? 1 : Math.max(...samples);
+        const range = (maxV - minV) || 1;
 
-        var w = width - 2 * pad;
-        var h = height - 2 * pad;
+        const w = width - 2 * pad;
+        const h = height - 2 * pad;
         if (w <= 1 || h <= 1)
             return;
         ctx.lineWidth = lineWidth;
@@ -56,10 +39,10 @@ Canvas {
 
         ctx.beginPath();
 
-        for (var i = 0; i < n; i++) {
-            var x = pad + (w * i) / (n - 1);
-            var t = (samples[i] - minV) / range;
-            var y = pad + h * (1 - t);
+        for (let i = 0; i < n; i++) {
+            const x = pad + (w * i) / (n - 1);
+            const t = (samples[i] - minV) / range;
+            const y = pad + h * (1 - t);
 
             if (i === 0)
                 ctx.moveTo(x, y);

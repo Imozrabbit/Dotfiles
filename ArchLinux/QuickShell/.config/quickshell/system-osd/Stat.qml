@@ -6,7 +6,7 @@ Item {
     property int ifcpu: 1
     //---------- Inputs ----------//
     property real value
-    property real voltage
+    property string voltage
     property real wattage
 
     //---------- Sizing ----------//
@@ -24,12 +24,11 @@ Item {
 
     //---------- Sparkline ----------//
     property var graphSamples: []
+    property bool graphFixedScale: false
     property int graphHeight: 38
     property color graphColor: "#ff239d87"
     property real graphLineWidth: 2
     property int graphGap: 45
-    property int minValue: 0
-    property int maxValue: 0
 
     width: barWidth
     height: barHeight + gap + textBoxHeight + graphGap + graphHeight
@@ -106,6 +105,7 @@ Item {
         height: stat.graphHeight
 
         samples: stat.graphSamples
+        fixedScale: stat.graphFixedScale
         lineColor: stat.graphColor
         lineWidth: stat.graphLineWidth
     }
