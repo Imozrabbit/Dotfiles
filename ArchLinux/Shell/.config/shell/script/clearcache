@@ -97,7 +97,7 @@ printf "\033[1;36m%s\033[0m\n" "Bun runtime cache cleared"
 
 # Clear python package's cache
 [ -d "$HOME/.cache/pip" ] && rm -rf -- "${HOME:?}/.cache/pip/"*
-uv cache prune
+uv cache clean 
 printf "\033[1;36m%s\033[0m\n" "Python package download cache cleared"
 
 # Clear deno cache
