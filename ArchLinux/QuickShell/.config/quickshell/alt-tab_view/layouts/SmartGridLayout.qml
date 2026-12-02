@@ -21,9 +21,7 @@ Singleton {
                 normalList.push(item);
         }
 
-        var result = [];
-
-        function layoutSection(items, sectionY, sectionH, sectionName) {
+        function layoutSection(items, sectionY, sectionH) {
             var N = items.length;
             if (N === 0)
                 return [];
@@ -90,11 +88,9 @@ Singleton {
                     var thumbH = h0 * scale;
 
                     rowItems.push({
-                        originalItem: sectionItem,
+                        win: sectionItem.win,
                         width: thumbW,
-                        height: thumbH,
-                        index: j,
-                        col: j - startIndex
+                        height: thumbH
                     });
 
                     totalRowContentWidth += thumbW;
@@ -111,15 +107,11 @@ Singleton {
                     var currentY = cellAbsY + (maxCellH - rItem.height) / 2;
 
                     sectionResult.push({
-                        win: rItem.originalItem.win,
+                        win: rItem.win,
                         x: currentX,
                         y: currentY,
                         width: rItem.width,
-                        height: rItem.height,
-                        rowIndex: r,
-                        colIndex: rItem.col,
-                        isSpecialWorkspace: rItem.originalItem.isSpecialWorkspace,
-                        sectionName: sectionName
+                        height: rItem.height
                     });
 
                     currentX += rItem.width + gap;
@@ -134,14 +126,9 @@ Singleton {
             var specialH = outerHeight * 0.22;
             var separatorGap = outerHeight * 0.06;
 
-            result = result.concat(layoutSection(normalList, 0, normalH, "normal"));
-            result = result.concat(layoutSection(specialList, normalH + separatorGap, specialH, "special"));
-        } else if (specialList.length > 0) {
-            result = layoutSection(specialList, 0, outerHeight, "special");
-        } else {
-            result = layoutSection(normalList, 0, outerHeight, "normal");
+            return layoutSection(normalList, 0, normalH).concat(layoutSection(specialList, normalH + separatorGap, specialH));
         }
 
-        return result;
+        return layoutSection(normalList.length > 0 ? normalList : specialList, 0, outerHeight);
     }
 }

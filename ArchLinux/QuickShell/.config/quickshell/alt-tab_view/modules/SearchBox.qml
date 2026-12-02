@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 
 Rectangle {
     id: searchBar
@@ -11,7 +10,7 @@ Rectangle {
     border.color: "#33ffffff"
     anchors.horizontalCenter: parent.horizontalCenter
 
-    property var onTextChanged: null
+    signal queryEdited(string text)
 
     function reset() {
         searchInput.text = "";
@@ -29,9 +28,7 @@ Rectangle {
         selectByMouse: true
         focus: true
 
-        onTextChanged: {
-            searchBar.onTextChanged(text);
-        }
+        onTextEdited: searchBar.queryEdited(text)
 
         Text {
             anchors.fill: parent

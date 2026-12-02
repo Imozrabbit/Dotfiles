@@ -1,28 +1,28 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Effects
+import QtQml.Models
 import Quickshell
 import Quickshell.Io
-import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Qt5Compat.GraphicalEffects
 import "../layouts"
 import "."
+import "WorkspaceMiniMap.js" as WorkspaceMiniMap
 
 PanelWindow {
     id: root
 
     // --- SETTINGS ---
-    property string layoutAlgorithm: ""
-    property string lastLayoutAlgorithm: ""
     property bool liveCapture: false
     property bool moveCursorToActiveWindow: false
 
     // --- INTERNAL STATE ---
     property bool isActive: false
-    property bool specialActive: false
+    property string selectedWindowKey: ""
+    property var pendingActivation: null
+    property var specialWorkspaces: new Map()
     property bool animateWindows: false
-    property var lastPositions: {}
+    property var lastPositions: ({})
 
     anchors {
         top: true
@@ -42,45 +42,79 @@ PanelWindow {
     // --- IPC & EVENTS ---
     IpcHandler {
         target: "expose"
-        function toggle(layout: string) {
-            root.layoutAlgorithm = layout;
+        function toggle() {
             root.toggleExpose();
         }
 
-        function open(layout: string) {
-            root.layoutAlgorithm = layout;
-            if (root.isActive)
-                return;
-            root.toggleExpose();
+        function open() {
+            if (!root.isActive)
+                root.toggleExpose();
         }
 
         function close() {
-            if (!root.isActive)
-                return;
-            root.toggleExpose();
+            if (root.isActive)
+                root.toggleExpose();
         }
     }
 
     Connections {
         target: Hyprland
         function onRawEvent(ev) {
-            if (!root.isActive && ev.name !== "activespecial")
-                return;
             switch (ev.name) {
+            case "closelayer":
+                if (!root.isActive && root.pendingActivation && ev.data === root.WlrLayershell.namespace)
+                    root.focusPendingWindow();
+                return;
             case "openwindow":
             case "closewindow":
             case "changefloatingmode":
             case "movewindow":
-                Hyprland.refreshToplevels();
-                refreshThumbs();
+                if (root.isActive) {
+                    Hyprland.refreshToplevels();
+                    root.refreshThumbs();
+                }
                 return;
-            case "activespecial":
-                var dataStr = String(ev.data);
-                var namePart = dataStr.split(",")[0];
-                root.specialActive = (namePart.length > 0);
+            case "activewindowv2":
+            case "workspacev2":
+            case "fullscreen":
+                if (root.isActive)
+                    Hyprland.refreshToplevels();
+                return;
+            case "activespecial": {
+                const separator = ev.data.lastIndexOf(",");
+                if (separator >= 0 && separator < ev.data.length - 1) {
+                    const monitor = ev.data.slice(separator + 1);
+                    // An empty name overrides an older snapshot after the workspace closes.
+                    const name = ev.data.slice(0, separator);
+                    root.specialWorkspaces = new Map(root.specialWorkspaces).set(monitor, name);
+                    if (root.isActive)
+                        Hyprland.refreshToplevels();
+                }
+                return;
+            }
+            case "monitorremoved":
+                root.specialWorkspaces.delete(ev.data);
+                Qt.callLater(root.refreshPreviewGeometry);
+                return;
+            case "monitoraddedv2":
+                Qt.callLater(root.refreshPreviewGeometry);
                 return;
             default:
                 return;
+            }
+        }
+    }
+
+    Instantiator {
+        active: root.isActive
+        model: Quickshell.screens
+
+        delegate: Connections {
+            required property QtObject modelData
+            target: modelData
+
+            function onGeometryChanged() {
+                Qt.callLater(root.refreshPreviewGeometry);
             }
         }
     }
@@ -95,24 +129,66 @@ PanelWindow {
     }
 
     function toggleExpose() {
-        root.isActive = !root.isActive;
         if (root.isActive) {
-            if (root.layoutAlgorithm === 'random') {
-                var layouts = ['smartgrid', 'justified', 'bands', 'masonry', 'hero', 'spiral', 'satellite', 'staggered', 'columnar', 'vortex',].filter(l => l !== root.lastLayoutAlgorithm);
-                var randomLayout = layouts[Math.floor(Math.random() * layouts.length)];
-                root.lastLayoutAlgorithm = randomLayout;
-            } else {
-                root.lastLayoutAlgorithm = root.layoutAlgorithm;
-            }
-
-            exposeArea.currentIndex = -1;
-            searchBox.reset();
-            Hyprland.refreshToplevels();
-            Qt.callLater(root.refreshThumbs);
-        } else {
+            root.isActive = false;
             root.animateWindows = false;
             root.lastPositions = {};
+            return;
         }
+
+        root.pendingActivation = null;
+        root.selectedWindowKey = "";
+        exposeArea.searchText = "";
+        searchBox.reset();
+        root.isActive = true;
+        root.refreshPreviewGeometry();
+        Qt.callLater(root.refreshThumbs);
+    }
+
+    function requestWindowActivation(key, special, offScreen) {
+        if (!root.isActive || !key)
+            return;
+
+        if (!special)
+            root.dismissSpecialWorkspace();
+        // Keep the target until Hyprland releases the picker's exclusive keyboard focus.
+        root.pendingActivation = { key, offScreen };
+        root.toggleExpose();
+    }
+
+    function focusPendingWindow() {
+        const { key, offScreen } = root.pendingActivation;
+        root.pendingActivation = null;
+
+        const window = Hyprland.toplevels.values.find(toplevel => toplevel?.address === key);
+        if (!window)
+            return;
+
+        const address = "address:0x" + key;
+        const luaAddress = JSON.stringify(address);
+        const usingLua = Hyprland.usingLua;
+        Hyprland.dispatch(usingLua ? `hl.dsp.focus({ window = ${luaAddress} })` : "focuswindow " + address);
+
+        // Raising simulates mouse motion, and the saved coordinates can still be off-screen.
+        if (offScreen)
+            return;
+        Hyprland.dispatch(usingLua ? `hl.dsp.window.alter_zorder({ mode = "top", window = ${luaAddress} })` : "alterzorder top," + address);
+
+        if (root.moveCursorToActiveWindow) {
+            const info = window.lastIpcObject;
+            const x = Math.round(info?.at?.[0] + info?.size?.[0] / 2);
+            const y = Math.round(info?.at?.[1] + info?.size?.[1] / 2);
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                Hyprland.dispatch(usingLua ? `hl.dsp.cursor.move({ x = ${x}, y = ${y} })` : `movecursor ${x} ${y}`);
+            }
+        }
+    }
+
+    function refreshPreviewGeometry() {
+        if (!root.isActive)
+            return;
+        Hyprland.refreshMonitors();
+        Hyprland.refreshToplevels();
     }
 
     function refreshThumbs() {
@@ -131,10 +207,30 @@ PanelWindow {
             return false;
         if (workspace.type)
             return workspace.type === "special";
-        if (workspace.id !== undefined && workspace.id !== null)
-            return workspace.id < 0;
+        // Legacy Hyprland reserves -99 through -2 for special workspaces.
+        if (Number.isInteger(workspace.id))
+            return workspace.id >= -99 && workspace.id <= -2;
         var name = workspace.address || workspace.name || "";
         return name === "special" || name.startsWith("special:");
+    }
+
+    function dismissSpecialWorkspace() {
+        const monitor = Hyprland.focusedMonitor;
+        if (!monitor)
+            return;
+
+        const snapshot = monitor.lastIpcObject.specialWorkspace;
+        const workspace = root.specialWorkspaces.get(monitor.name) ?? snapshot?.address ?? snapshot?.name ?? "";
+        if (workspace !== "special" && !workspace.startsWith("special:"))
+            return;
+
+        const name = workspace.slice("special:".length);
+        if (/[\x00-\x1f]/.test(name))
+            return;
+        if (Hyprland.usingLua)
+            Hyprland.dispatch(`hl.dsp.workspace.toggle_special(${JSON.stringify(name)})`);
+        else
+            Hyprland.dispatch(name ? "togglespecialworkspace " + name : "togglespecialworkspace");
     }
 
     // --- USER INTERFACE ---
@@ -156,14 +252,25 @@ PanelWindow {
             if (total <= 0)
                 return;
 
+            var selectedIndex = -1;
+            if (root.selectedWindowKey) {
+                for (var i = 0; i < total; ++i) {
+                    var item = winRepeater.itemAt(i);
+                    if (item && item.visible && item.winKey === root.selectedWindowKey) {
+                        selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+
             // Helper for horizontal navigation
             function moveSelectionHorizontal(delta) {
-                var start = exposeArea.currentIndex;
+                const start = selectedIndex < 0 && delta < 0 ? 0 : selectedIndex;
                 for (var step = 1; step <= total; ++step) {
                     var candidate = (start + delta * step + total) % total;
                     var it = winRepeater.itemAt(candidate);
                     if (it && it.visible) {
-                        exposeArea.currentIndex = candidate;
+                        root.selectedWindowKey = it.winKey;
                         return;
                     }
                 }
@@ -171,47 +278,43 @@ PanelWindow {
 
             // Helper for vertical navigation
             function moveSelectionVertical(dir) {
-                var startIndex = exposeArea.currentIndex;
-                var currentItem = winRepeater.itemAt(startIndex);
-
-                if (!currentItem || !currentItem.visible) {
+                if (selectedIndex < 0) {
                     moveSelectionHorizontal(dir > 0 ? 1 : -1);
                     return;
                 }
 
+                var currentItem = winRepeater.itemAt(selectedIndex);
                 var curCx = currentItem.x + currentItem.width / 2;
                 var curCy = currentItem.y + currentItem.height / 2;
 
-                var bestIndex = -1;
-                var bestDy = 99999999;
-                var bestDx = 99999999;
+                var bestItem = null;
+                var bestDy = Infinity;
+                var bestDx = Infinity;
+                const rowTolerance = 1;
 
                 for (var i = 0; i < total; ++i) {
                     var it = winRepeater.itemAt(i);
-                    if (!it || !it.visible || i === startIndex)
+                    if (!it || !it.visible || i === selectedIndex)
                         continue;
                     var cx = it.x + it.width / 2;
                     var cy = it.y + it.height / 2;
                     var dy = cy - curCy;
 
-                    // Direction filtering
-                    if (dir > 0 && dy <= 0)
-                        continue;
-                    if (dir < 0 && dy >= 0)
+                    // Ignore subpixel differences between cards in the same row.
+                    if (dy * dir < rowTolerance)
                         continue;
                     var absDy = Math.abs(dy);
                     var absDx = Math.abs(cx - curCx);
 
-                    // Search for nearest thumb (first in vertical, then horizontal distance)
-                    if (absDy < bestDy || (absDy === bestDy && absDx < bestDx)) {
+                    if (absDy <= bestDy - rowTolerance || (Math.abs(absDy - bestDy) < rowTolerance && absDx < bestDx)) {
                         bestDy = absDy;
                         bestDx = absDx;
-                        bestIndex = i;
+                        bestItem = it;
                     }
                 }
 
-                if (bestIndex >= 0) {
-                    exposeArea.currentIndex = bestIndex;
+                if (bestItem) {
+                    root.selectedWindowKey = bestItem.winKey;
                 }
             }
 
@@ -228,9 +331,8 @@ PanelWindow {
                 moveSelectionVertical(-1);
                 event.accepted = true;
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                var item = winRepeater.itemAt(exposeArea.currentIndex);
-                if (item && item.activateWindow) {
-                    item.activateWindow();
+                if (selectedIndex >= 0) {
+                    winRepeater.itemAt(selectedIndex).activateWindow();
                     event.accepted = true;
                 }
             }
@@ -260,22 +362,24 @@ PanelWindow {
                     width: layoutRoot.width
                     height: layoutRoot.height - searchBox.implicitHeight - layoutRoot.spacing
 
-                    property int currentIndex: 0
                     property string searchText: ""
-
-                    // Reset active thumb on searchText change
-                    onSearchTextChanged: {
-                        currentIndex = (windowLayoutModel.count > 0) ? 0 : -1;
-                    }
 
                     ScriptModel {
                         id: windowLayoutModel
+                        objectProp: "win"
 
                         property int areaW: exposeArea.width
                         property int areaH: exposeArea.height
                         property string query: exposeArea.searchText
-                        property string algo: root.lastLayoutAlgorithm
                         property var rawToplevels: Hyprland.toplevels.values
+                        readonly property var miniMaps: root.isActive
+                            ? WorkspaceMiniMap.buildMaps(rawToplevels, Hyprland.monitors.values, root.specialWorkspaces) : null
+
+                        onValuesChanged: {
+                            const key = root.selectedWindowKey;
+                            if (key && !values.some(item => item.win?.address === key))
+                                root.selectedWindowKey = "";
+                        }
 
                         values: {
                             // Bailout on wrong screen size & inactivity
@@ -318,13 +422,11 @@ PanelWindow {
 
                                 windowList.push({
                                     win: w,
-                                    clientInfo: clientInfo,
                                     workspaceId: workspaceId,
                                     isSpecialWorkspace: root.isSpecialWorkspace(workspace),
                                     width: size[0],
                                     height: size[1],
-                                    originalIndex: idx++,
-                                    lastIpcObject: w.lastIpcObject
+                                    originalIndex: idx++
                                 });
                             }
 
@@ -345,7 +447,7 @@ PanelWindow {
                                 return 0;
                             });
 
-                            return LayoutsManager.doLayout(algo, windowList, areaW, areaH);
+                            return SmartGridLayout.doLayout(windowList, areaW, areaH);
                         }
                     }
 
@@ -354,31 +456,29 @@ PanelWindow {
                         model: windowLayoutModel
 
                         delegate: WindowThumbnail {
-                            // Model data
+                            required property var modelData
+                            picker: root
+
                             hWin: modelData.win
-                            wHandle: hWin.wayland
-                            winKey: String(hWin.address)
                             thumbW: modelData.width
                             thumbH: modelData.height
-                            clientInfo: hWin.lastIpcObject
+                            miniMap: windowLayoutModel.miniMaps?.get(winKey) ?? null
 
                             // Layout-generated coordinates
                             targetX: modelData.x
                             targetY: modelData.y
-                            targetZ: (visible && (exposeArea.currentIndex === index)) ? 1000 : modelData.zIndex || 0
-                            targetRotation: modelData.rotation || 0
 
-                            hovered: visible && (exposeArea.currentIndex === index)
-                            moveCursorToActiveWindow: root.moveCursorToActiveWindow
+                            hovered: visible && winKey !== "" && root.selectedWindowKey === winKey
                         }
                     }
                 }
 
                 SearchBox {
                     id: searchBox
-                    onTextChanged: function (text) {
+                    onQueryEdited: function (text) {
                         root.animateWindows = true;
                         exposeArea.searchText = text;
+                        root.selectedWindowKey = windowLayoutModel.values[0]?.win?.address ?? "";
                     }
                 }
             }
