@@ -20,7 +20,7 @@ hl.on("hyprland.start", function()
 
 	-- QuickShell
 	hl.exec_cmd("qs -p ~/.config/quickshell/level-osd/shell.qml")
-	hl.exec_cmd("qs -p ~/.config/quickshell/alt-tab_view/shell.qml")
+	hl.exec_cmd("qs -c alt-tab_view -d -n")
 	hl.exec_cmd("qs -p ~/.config/quickshell/bar/shell.qml")
 	hl.exec_cmd("qs -n -p ~/.config/quickshell/lockscreen")
 	hl.exec_cmd("qs -c calendar -d")

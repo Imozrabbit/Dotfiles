@@ -79,7 +79,7 @@ hl.layer_rule({
 	match = { namespace = "quickshell:expose" },
 	blur = true,
 	dim_around = true,
-	animation = "fade",
+	animation = "popin",
 })
 
 -- Make rofi blur and change its animation

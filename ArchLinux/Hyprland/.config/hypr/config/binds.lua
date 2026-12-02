@@ -58,10 +58,7 @@ hl.bind(mainMod .. "+ mouse:272", hl.dsp.window.drag())
 hl.bind(mainMod .. "+ mouse:273", hl.dsp.window.resize())
 
 -- Open the windows-like alt-tab view
-hl.bind(
-	mainMod .. " + TAB",
-	hl.dsp.exec_cmd("qs -p /home/Zrabbit/.config/quickshell/alt-tab_view/shell.qml ipc call expose toggle smartgrid")
-)
+hl.bind(mainMod .. "+ TAB", hl.dsp.exec_cmd("quickshell -c alt-tab_view ipc call expose toggle"))
 
 -- Set up volume control
 hl.bind(
