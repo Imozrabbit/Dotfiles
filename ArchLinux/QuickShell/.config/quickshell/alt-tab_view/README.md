@@ -14,7 +14,7 @@ Requires `curl`, GNU `tar`, Git and standard GNU core utilities. This replaces o
 Before updating a running install, stop only this config:
 
 ```sh
-qs kill -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/alt-tab_view"
+qs -c alt-tab_view kill
 ```
 
 Run the following to install or update:
