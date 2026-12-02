@@ -57,11 +57,7 @@ hl.bind(mainMod .. "+ mouse:272", hl.dsp.window.drag())
 hl.bind(mainMod .. "+ mouse:273", hl.dsp.window.resize())
 
 -- Open the windows-like alt-tab view
-local layout = "smartgrid"
-hl.bind(
-	mainMod .. "+ TAB",
-	hl.dsp.exec_cmd("qs ipc -p /home/Zrabbit/.config/quickshell/alt-tab_view/shell.qml call expose toggle " .. layout)
-)
+hl.bind(mainMod .. "+ TAB", hl.dsp.exec_cmd("quickshell -c alt-tab_view ipc call expose toggle"))
 
 -- Set up knob for volume control
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true })
