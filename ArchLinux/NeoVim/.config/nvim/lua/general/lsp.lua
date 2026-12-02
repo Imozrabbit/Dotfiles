@@ -1,5 +1,7 @@
 -- Enable your lsp here by adding the lsp server name, the lspconfig plugin will pull the config file for you
 vim.lsp.enable({
+	"ruff",
+	"basedpyright",
 	"vhdl_ls",
 	"neocmake",
 	"qmlls",

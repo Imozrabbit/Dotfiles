@@ -8,14 +8,11 @@ return {
 			arduino = { "clang-format" },
 			verilog = { "verible" },
 			systemverilog = { "verible" },
+			python = { "ruff_format" },
 		},
 
 		formatters = {
-			["clang-format"] = {
-				prepend_args = {
-					"--style=file:" .. vim.fn.expand("~/.config/nvim/after/clang-format/style"),
-				},
-			},
+			["clang-format"] = dofile(vim.fn.stdpath("config") .. "/after/formatters/clang-format.lua"),
 		},
 
 		format_on_save = {
