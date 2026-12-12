@@ -40,7 +40,7 @@ hl.workspace_rule({
 hl.workspace_rule({
 	workspace = "6",
 	monitor = "DP-1",
-	layout = "scrolling",
+	layout = "master",
 })
 
 -- Games
