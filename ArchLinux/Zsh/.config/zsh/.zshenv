@@ -44,10 +44,6 @@ export GNUPGHOME="$XDG_DATA_HOME"/gnupg/
 #--------------  Arduino  -------------#
 export ARDUINO_CONFIG_FILE="/home/Zrabbit/.config/arduino/arduino-cli.yaml"
 
-#--------------  screen  --------------#
-export SCREENRC="$XDG_CONFIG_HOME"/screen/screenrc
-export SCREENDIR="${XDG_RUNTIME_DIR}/screen"
-
 #------------ Java OpenJDK -------------#
 export _JAVA_OPTIONS="-Djava.util.prefs.userRoot=${XDG_CONFIG_HOME:-$HOME/.config}/java"
 
