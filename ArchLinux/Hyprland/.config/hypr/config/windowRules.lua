@@ -191,20 +191,28 @@ window_rule("LTspice: opaque", {
 	class = "ltspice.exe",
 }, STYLE.opaque)
 
+local MATLAB_PRIMARY_TITLES = "^(MATLAB|Simulink Start Page|.* - Simulink academic use)$"
 window_rule(
-	"MATLAB: workspace 6",
+	"MATLAB: tile primary windows",
 	{
 		class = "MATLAB R2026a Update 4",
+		initial_title = MATLAB_PRIMARY_TITLES,
 	},
 	STYLE.opaque,
 	{
 		workspace = 6,
+		tile = true,
 	}
 )
 
-window_rule("MATLAB figures: float", {
+window_rule("MATLAB: float secondary windows", {
 	class = "MATLAB R2026a Update 4",
-	title = "Figures",
+	initial_title = "negative:" .. MATLAB_PRIMARY_TITLES,
+}, STYLE.floating, STYLE.opaque)
+
+window_rule("Serial Monitor: floaring window", {
+	class = "org.quickshell",
+	title = "Serial Monitor",
 }, STYLE.floating)
 
 ----------------------------------------------------------
