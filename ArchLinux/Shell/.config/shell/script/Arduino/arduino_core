@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname -- "${BASH_SOURCE[0]}")/arduino_menu"
+
 # Simple terminal menu
 printf "\033[1;36m Core Options:\033[0m\n"
 printf "\033[38;5;208m  ⤷ 󰎦  Install platform core\033[0m\n"
@@ -42,7 +44,7 @@ case "${choice:-}" in
     # Prompt for entering the core's name to uninstall
     printf "\033[1;36mEnter the core's name to uninstall ›\033[0m "
     read -r uninstall_name
-    [ -n "${uninstall_name:-}" ] || { printf "\033[1;31m%s\033[0m\n" "No install name given. Exiting."; exit 1; }
+    [ -n "${uninstall_name:-}" ] || { printf "\033[1;31m%s\033[0m\n" "No uninstall name given. Exiting."; exit 1; }
 
     # Uninstall
     arduino-cli core uninstall "$uninstall_name"
@@ -52,8 +54,7 @@ case "${choice:-}" in
     arduino-cli core upgrade
     ;;
   7|b|B|back|BACK)
-    clear
-    arduino
+    arduino_back
     ;;
   *)
     printf "\033[1;31m%s\033[0m\n" "Invalid choice"
