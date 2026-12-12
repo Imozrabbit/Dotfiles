@@ -1,0 +1,8 @@
+module ui
+singleton Theme 1.0 Theme.qml
+Glyph 1.0 Glyph.qml
+Hint 1.0 Hint.qml
+ActionButton 1.0 ActionButton.qml
+Field 1.0 Field.qml
+Picker 1.0 Picker.qml
+LogAction 1.0 LogAction.qml

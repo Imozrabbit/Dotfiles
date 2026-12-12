@@ -1,0 +1,40 @@
+pragma Singleton
+import QtQuick
+
+QtObject {
+    readonly property color window: "#11151b"
+    readonly property color canvas: "#0b0e13"
+    readonly property color panel: "#161b22"
+    readonly property color control: "#1c222b"
+    readonly property color hover: "#272f3a"
+    readonly property color line: "#2a323d"
+    readonly property color text: "#e6eaf0"
+    readonly property color secondary: "#abb6c5"
+    readonly property color muted: "#8996a8"
+    readonly property color accent: "#67d4e2"
+    readonly property color accentBg: "#19333d"
+    readonly property color green: "#73d6a0"
+    readonly property color amber: "#f1bc72"
+    readonly property color red: "#f07883"
+    readonly property string sans: "Noto Sans"
+    readonly property string mono: "JetBrainsMono Nerd Font"
+
+    // Outline icons share a 24-unit grid.
+    readonly property string plus: "M5 12h14M12 5v14"
+    readonly property string close: "M6 6l12 12M6 18L18 6"
+    readonly property string chevron: "M6 9l6 6 6-6"
+    readonly property string chip: "M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"
+    readonly property string refresh: "M20 4v6h-6M4 20v-6h6M20 10A8.3 8.3 0 0 0 5 7M4 14a8.3 8.3 0 0 0 15 3"
+    readonly property string plug: "M9 3v5m6-5v5M5 8h14M7 8v4a5 5 0 0 0 10 0V8M12 17v4"
+    readonly property string power: "M12 2v9M6.5 5.5a9 9 0 1 0 11 0"
+    readonly property string search: "M17 10.5a6.75 6.75 0 1 1-13.5 0a6.75 6.75 0 1 1 13.5 0M15 15l6 6"
+    readonly property string clock: "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 6.5V12l3.5 2"
+    readonly property string follow: "M12 3v13m-5-5 5 5 5-5M5 20h14"
+    readonly property string pause: "M6 5h3v14H6zM15 5h3v14h-3z"
+    readonly property string play: "M6 4l13 8-13 8z"
+    readonly property string clear: "M3.5 6h17M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"
+    readonly property string prompt: "M5 6l6 6-6 6M13 18h6"
+    readonly property string send: "M3 10L21 3l-7 18-3-8zM11 13L21 3"
+    readonly property string save: "M12 3v12m-5-5 5 5 5-5M4 15v4q0 1 1 1h14q1 0 1-1v-4"
+    readonly property string warning: "M10.5 4q1.5-2.5 3 0l8 14q1 2-1.5 2H4q-2.5 0-1.5-2zM12 9v4m0 3v.2"
+}

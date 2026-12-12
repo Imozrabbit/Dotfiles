@@ -1,0 +1,9 @@
+module SerialMonitor
+export 254.254
+linktarget serialmonitor
+optional plugin serialmonitor
+classname SerialMonitorPlugin
+typeinfo serialmonitor.qmltypes
+prefer :/qt/qml/SerialMonitor/
+depends QtQuick
+

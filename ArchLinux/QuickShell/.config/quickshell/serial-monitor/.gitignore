@@ -1,0 +1,27 @@
+# Ship only the client runtime and its user guide.
+*
+!/.gitignore
+!/README.md
+!/shell.qml
+!/SerialMonitorWindow.qml
+!/SerialMonitorPane.qml
+!/SerialConsole.qml
+!/SerialPlotter.qml
+!/PlotScale.qml
+
+!/ui/
+!/ui/ActionButton.qml
+!/ui/Field.qml
+!/ui/Glyph.qml
+!/ui/Hint.qml
+!/ui/LogAction.qml
+!/ui/Picker.qml
+!/ui/Theme.qml
+!/ui/qmldir
+!/ui/signal.svg
+
+!/build/
+!/build/qml/
+!/build/qml/SerialMonitor/
+!/build/qml/SerialMonitor/qmldir
+!/build/qml/SerialMonitor/libserialmonitor.so
