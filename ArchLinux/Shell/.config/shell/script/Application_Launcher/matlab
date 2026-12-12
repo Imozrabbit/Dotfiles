@@ -32,7 +32,8 @@ export LD_LIBRARY_PATH="$MATLAB_GNUTLS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # Launch desktop
 #exec "$MATLABROOT/bin/matlab" -desktop "$@"
-"$MATLABROOT/bin/matlab" -desktop "$@" &
+LD_PRELOAD="/usr/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" \
+    "$MATLABROOT/bin/matlab" -desktop "$@" &
 matlab_pid=$!
 
 # Register PID
