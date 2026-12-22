@@ -9,6 +9,21 @@
         "todo": true,
         "subagent_depth": 3
     },
+    "mcp": {
+        "servers": {
+            "matlab": {
+                "type": "local",
+                "disabled": true,
+                "command": [
+                    "/home/Zrabbit/.config/shell/script/Application_Launcher/matlab",
+                    "--mcp",
+                    "--matlab-session-mode=auto",
+                    "--matlab-display-mode=nodesktop",
+                    "--initial-working-folder=/home/Zrabbit/Projects/Matlab"
+                ]
+            }
+        }
+    },
     "commands": {
         "review": {
             "description": "Independent code review",
@@ -59,7 +74,7 @@
             ]
         },
         "doc-writer": {
-            "model": "openai/gpt-6.1-terra#high",
+            "model": "openai/gpt-6.3-astra-fast#high",
             "permissions": [
                 { "action": "subagent", "resource": "*", "effect": "deny" },
                 { "action": "subagent", "resource": "explore", "effect": "allow" }
