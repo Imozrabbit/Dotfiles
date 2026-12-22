@@ -6,47 +6,107 @@ MATLABROOT="$REAL_HOME/.local/share/MATLAB/R2026a"
 MATLAB_HOME="$REAL_HOME/Matlab"
 MATLAB_GNUTLS="$REAL_HOME/.local/share/MATLAB/compat/gnutls"
 
-# Contain MATLAB/MathWorks runtime files
-export HOME="$MATLAB_HOME"
-export XDG_CONFIG_HOME="$MATLAB_HOME/.config"
-export XDG_CACHE_HOME="$MATLAB_HOME/.cache"
-export XDG_DATA_HOME="$MATLAB_HOME/.local/share"
-export XDG_STATE_HOME="$MATLAB_HOME/.local/state"
-export MATLAB_PREFDIR="$MATLAB_HOME/.config/matlab/R2026a"
+matlab_env() {
+    # Contain MATLAB/MathWorks runtime files
+    export HOME="$MATLAB_HOME"
+    export XDG_CONFIG_HOME="$MATLAB_HOME/.config"
+    export XDG_CACHE_HOME="$MATLAB_HOME/.cache"
+    export XDG_DATA_HOME="$MATLAB_HOME/.local/share"
+    export XDG_STATE_HOME="$MATLAB_HOME/.local/state"
+    export MATLAB_PREFDIR="$MATLAB_HOME/.config/matlab/R2026a"
 
-mkdir -p \
-    "$XDG_CONFIG_HOME" \
-    "$XDG_CACHE_HOME" \
-    "$XDG_DATA_HOME" \
-    "$XDG_STATE_HOME" \
-    "$MATLAB_PREFDIR"
+    mkdir -p \
+        "$XDG_CONFIG_HOME" \
+        "$XDG_CACHE_HOME" \
+        "$XDG_DATA_HOME" \
+        "$XDG_STATE_HOME" \
+        "$MATLAB_PREFDIR"
 
-# Use MATLAB userpath as startup directory
-export MATLAB_USE_USERWORK=1
+    # Use MATLAB userpath as startup directory
+    export MATLAB_USE_USERWORK=1
+    # Force start with xwayland
+    export QT_QPA_PLATFORM=xcb
+    # Use older gnutls version
+    export LD_LIBRARY_PATH="$MATLAB_GNUTLS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+}
 
-# Force start with xwayland
-export QT_QPA_PLATFORM=xcb
+# Launch MATLAB MCP Server
+if [ "${1:-}" = "--mcp" ]; then
+    shift
+    matlab_env
+    export LD_PRELOAD="/usr/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}"
+    exec "$REAL_HOME/.local/share/MATLAB/matlab-mcp-server" \
+        --matlab-root="$MATLABROOT" \
+        --disable-telemetry=true \
+        "$@"
+fi
 
-# Use older gnutls version
-export LD_LIBRARY_PATH="$MATLAB_GNUTLS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+matlab_mcp() {
+    # Avoid starting OpenCode when MATLAB is used on its own.
+    case "$(opencode service status 2>/dev/null)" in
+        http://*|https://*) ;;
+        *) return 1 ;;
+    esac
+    opencode api post \
+        "/api/experimental/mcp/matlab/$1?location%5Bdirectory%5D=%2Fhome%2FZrabbit" \
+        >/dev/null
+}
 
-# Launch desktop
-#exec "$MATLABROOT/bin/matlab" -desktop "$@"
-LD_PRELOAD="/usr/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" \
-    "$MATLABROOT/bin/matlab" -desktop "$@" &
+# Start MATLAB Drive Connector
+if [ -x "$MATLAB_HOME/bin/MATLABConnector" ]; then
+    (
+        matlab_env
+        "$MATLAB_HOME/bin/MATLABConnector" start
+    )
+fi
+
+# Session metadata survives shutdown, so require a fresh write from this launch.
+MCP_SESSION="$MATLAB_HOME/.MathWorks/MATLABMCPServer/v1/sessionDetails.json"
+previous_session=$(stat -c %y "$MCP_SESSION" 2>/dev/null)
+
+# Keep MATLAB's environment separate from the OpenCode CLI.
+(
+    matlab_env
+    export LD_PRELOAD="/usr/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}"
+    exec "$MATLABROOT/bin/matlab" -desktop -r "shareMATLABSession()" "$@"
+) &
 matlab_pid=$!
 
-# Register PID
+# Wait for MATLAB to publish a fresh MCP session
+mcp_connected=false
+attempts=0
+while kill -0 "$matlab_pid" 2>/dev/null && [ "$attempts" -lt 120 ]; do
+    current_session=$(stat -c %y "$MCP_SESSION" 2>/dev/null)
+
+    if [ -s "$MCP_SESSION" ] && [ "$current_session" != "$previous_session" ]; then
+        if matlab_mcp connect; then
+            mcp_connected=true
+        fi
+        break
+    fi
+
+    attempts=$((attempts + 1))
+    sleep 1
+done
+
+# Wait for MATLAB to exit
 wait "$matlab_pid"
 matlab_status=$?
 
+if [ "$mcp_connected" = true ]; then
+    matlab_mcp disconnect
+fi
+
 # Stop MATLAB Drive Connector cleanly
 if [ -x "$MATLAB_HOME/bin/MATLABConnector" ]; then
-    "$MATLAB_HOME/bin/MATLABConnector" stop >/dev/null 2>&1 || true
+    (
+        matlab_env
+        "$MATLAB_HOME/bin/MATLABConnector" stop
+    ) >/dev/null 2>&1 || true
 fi
 
 # Give MathWorks processes a moment to terminate normally
-sleep 2 
+sleep 2
 
 # Terminate remaining processes belonging to this MATLAB installation
 pkill -TERM -u "$(id -u)" -f "$MATLABROOT/" 2>/dev/null || true
