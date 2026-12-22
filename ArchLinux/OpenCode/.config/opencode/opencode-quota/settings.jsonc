@@ -4,51 +4,50 @@
 // Only the settings you chose there are here; a missing key uses its default.
 // Every setting and its default: https://github.com/slkiser/opencode-quota/blob/main/docs/readme/configuration.md
 {
-  "version": 6,
-  "sidebar": {
-    "show": true,
-    "sessionTokens": true
-  },
-  "toast": {
-    "show": false,
-    "sessionTokens": true
-  },
-  "words": {
-    "percent": "left",
-    "sessionTokens": "tree"
-  },
-  "providers": {
-    "off": [
-      "cursor",
-      "openrouter",
-      "anthropic-api",
-      "copilot",
-      "anthropic",
-      "commandcode",
-      "alibaba-coding-plan",
-      "alibaba-token-plan",
-      "google-gemini-cli",
-      "google-agy",
-      "zai",
-      "zhipu",
-      "minimax-coding-plan",
-      "minimax-china-coding-plan",
-      "kimi-code-plan-global",
-      "kimi-code-plan-cn",
-      "deepseek",
-      "xai",
-      "xiaomi",
-      "ollama-cloud",
-      "opencode",
-      "opencode-go",
-      "custom"
-    ]
-  },
-  "statusLine": {
-    "show": false
-  },
-  "layout": {
-    "bar": "squares",
-    "evenUse": false
-  }
+    "version": 6,
+    "sidebar": {
+        "show": true,
+        "sessionTokens": true
+    },
+    "toast": {
+        "show": false,
+        "sessionTokens": true
+    },
+    "words": {
+        "percent": "left",
+        "sessionTokens": "tree"
+    },
+    "providers": {
+        "off": [
+            "cursor",
+            "openrouter",
+            "anthropic-api",
+            "copilot",
+            "anthropic",
+            "commandcode",
+            "alibaba-coding-plan",
+            "alibaba-token-plan",
+            "google-gemini-cli",
+            "google-agy",
+            "zai",
+            "zhipu",
+            "minimax-coding-plan",
+            "minimax-china-coding-plan",
+            "kimi-code-plan-global",
+            "kimi-code-plan-cn",
+            "deepseek",
+            "xai",
+            "xiaomi",
+            "ollama-cloud",
+            "opencode",
+            "opencode-go"
+        ]
+    },
+    "statusLine": {
+        "show": false
+    },
+    "layout": {
+        "bar": "squares",
+        "evenUse": false
+    }
 }
