@@ -4,6 +4,10 @@ return {
 	config = function()
 		local is_ssh = vim.env.SSH_CONNECTION ~= nil or vim.env.SSH_TTY ~= nil
 		local lazy_status = require("lazy.status") -- to configure lazy pending updates count
+		local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+		local function mc_active()
+			return #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, { limit = 1 }) > 0
+		end
 		-- Theme setup
 		local custom_dark = require(is_ssh and "lualine.themes.gruvbox_dark" or "lualine.themes.ayu_dark")
 		-- Change the background of lualine_c section for normal mode
@@ -16,6 +20,14 @@ return {
 				component_separators = { left = "", right = "" },
 			},
 			sections = {
+				lualine_a = {
+					{
+						"mode",
+						fmt = function(str)
+							return mc_active() and "MULTI" or str
+						end,
+					},
+				},
 				lualine_c = {
 					{
 						"filename",
