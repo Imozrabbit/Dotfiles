@@ -85,7 +85,6 @@ printf "\033[1;36m%s\033[0m\n" "Cargo caches cleared"
 npm cache clean --force
 npm cache npx rm --force
 bun pm cache rm
-bun pm cache prune
 rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/npm/logs/"*
 printf "\033[1;36m%s\033[0m\n" "NPM caches and logs cleared"
 go clean -cache -modcache -testcache -fuzzcache
