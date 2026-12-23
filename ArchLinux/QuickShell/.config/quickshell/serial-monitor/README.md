@@ -81,7 +81,7 @@ src='*/ArchLinux/Quick[Ss]hell/.config/quickshell/serial-monitor'
 tar -xzf "$stage/dotfiles.tar.gz" -C "$client" --strip-components=6 \
     --wildcards --no-wildcards-match-slash --no-recursion \
     "$src"/{shell.qml,SerialMonitorWindow.qml,SerialMonitorPane.qml,SerialConsole.qml,SerialPlotter.qml,PlotScale.qml} \
-    "$src"/ui/{ActionButton.qml,Field.qml,Glyph.qml,Hint.qml,LogAction.qml,Picker.qml,Theme.qml,qmldir,signal.svg} \
+    "$src"/ui/{ActionButton.qml,CsvSignalPicker.qml,Field.qml,Glyph.qml,Hint.qml,LogAction.qml,Picker.qml,Theme.qml,qmldir,signal.svg} \
     "$src"/build/qml/SerialMonitor/{qmldir,libserialmonitor.so}
 invalid=$(find "$client" ! -type d \( ! -type f -o -empty \) -print -quit)
 if [ -n "$invalid" ] ||
@@ -136,7 +136,7 @@ In the application, refresh the port list, select your port and match the device
 ## Monitor
 
 - **Send:** Type a message, select a line ending and press **Send** or Enter. Text is sent as UTF-8. **None** adds nothing; other choices are **LF**, **CR** and **CRLF**.
-- **View:** Use the case-insensitive filter, timestamps and auto-scroll controls. Pause freezes the display, not incoming collection; Clear removes monitor history.
+- **View:** Use the case-insensitive filter, timestamps and auto-scroll controls. Pause freezes the display, not incoming collection. Click **Clear** in either view to erase both histories for the current port. The port stays connected. Other ports and saved logs are unaffected.
 - **Connect more devices:** Use **+** for another port tab. Automatic reconnection requires a reliable device identity; otherwise reconnect manually.
 
 ## Plotter
@@ -168,17 +168,33 @@ void loop() {
 ```
 
 - **Format:** An empty field between commas or tabs, or a malformed measurement, skips the whole row and creates a gap. X counts sample positions, not elapsed time.
+- **Startup labels:** In the first eight sample positions, Plotter uses repeated field layouts (names in any order) to guess whether a one-off field is a clipped leading number or name, or a spliced label. It may appear briefly before hiding. If the filtered signal returns on the same connection, it keeps its original point, color and visibility setting within the 32-signal limit. Monitor and recordings are unaffected.
 - **Inspect:** Hover for exact values; `—` means a value is missing. Toggle signals by color.
 - **Scale:** **Auto Y** fits visible signals. Turn it off to show Min and Max, then enter bounds with Min < Max.
-- **Pause or clear:** Pause freezes the plot display. Clear resets plot history and frees signal slots.
+- **Zoom and pan:** Use the mouse wheel over the plot to zoom horizontally at the pointer, or Ctrl+wheel to zoom vertically. Vertical zoom temporarily suspends **Auto Y**. Drag with the left mouse button to pan within the frozen frame along zoomed axes.
+- **Pause or resume:** Zooming or clicking **Pause** freezes only this port’s plot display. Data collection and recording continue. Double-click the plot to reset both axes and stay paused. **Resume** resets zoom and jumps to live data. Both restore the previous **Auto Y** setting or manual range.
+- **Clear:** Erases both Monitor and Plotter histories for the current port, resets zoom and signal toggles, and dismisses the capacity warning.
 
 Each port supports 32 signals, 500 retained samples per signal and a live window of up to 500 sample indices. Rows are limited to 4096 bytes excluding the terminator; labels to 64 UTF-8 bytes.
 
 ## Logging
 
-- **Save a snapshot:** Choose **TXT** for UTF-8 text or **BIN** for exact raw bytes, then select **Save log**. It saves only retained input, ignoring the display filter and timestamps. TXT retains up to 2,048 lines or 65,536 UTF-16 code units, whichever comes first; BIN retains up to 64 KiB.
-- **Capture longer:** Choose a format and select **Record**, then **Stop recording**. Recording collects incoming data independently of display pause, filter, timestamps and Clear.
+Both **Save log** and **Record** offer **TXT** (UTF-8 text), **BIN** (exact raw bytes) and **CSV** (measurements).
+
+- **Save log** defaults to **TXT**. Clicking it freezes the retained input for the snapshot regardless of display pause, filter or timestamps. TXT retains up to 2,048 lines or 65,536 UTF-16 code units, whichever comes first; BIN retains up to 64 KiB. CSV uses complete numeric rows from retained Monitor text, so snapshots can include more than 500 samples. **Cancel** in the CSV signal picker writes no snapshot.
+- **Record** defaults to **BIN**. Recording continues regardless of display pause, filter, timestamps or **Clear**. With **CSV**, **Stop recording** ends capture immediately, then scans the entire recording, including data from before **Clear**. Allow disk space for both the private `.csv.part` input file and the final CSV. Leave `.csv.part` unchanged during export. If its bytes differ from those scanned, the export fails. Restore the original bytes before retrying.
+- **Choose CSV signals:** The list shows each signal and its value count, including signals that appeared late. Plotter toggles have no effect. All signals start checked. Use **Select all**, **Clear all** or individual checkboxes. For example, uncheck `Signal 1` to keep only `Frequency` and `Magnitude`. Leave at least one signal with values checked, then click **Save CSV**.
+- **Finish a CSV recording:** **Cancel** or a failed final CSV write keeps `.csv.part` for retry. Write errors report its path. Select **Export CSV** in the same tab or **Retry** if the picker shows an error. If the scan finds no complete numeric rows or more than 4,096 signals, there’s no in-app retry. Nonempty input is kept; an empty file may be removed.
+- **Close a tab or window:** Finish the pending CSV export or choose **Cancel** to keep the tab or window open. **Close without export** keeps any existing raw file but ends in-app retries. Serial Monitor can’t import it later. Switching tabs during a scan or save cancels automatic closing.
 - **Find logs:** Look in `$XDG_STATE_HOME/qt-serialMonitor/`, or `~/.local/state/qt-serialMonitor/` by default.
+
+**CSV input:** CSV accepts LF- or CRLF-terminated numeric serial text. Use **BIN** for binary protocols. Limits: 4096 bytes per row excluding the terminator, 64 UTF-8 bytes per name and 4096 signals per export.
+
+**CSV recovery:** For new CSV exports, **Save log** and **Record** use the original bytes to identify malformed UTF-8 and preserve valid Unicode, including a literal `�` (U+FFFD). Recovery applies only to the first line at each of the first 4,096 recorded connection starts. Neither **Clear** nor starting a recording midstream counts as a connection start.
+
+The export may discard up to three malformed UTF-8 bytes immediately before a valid first label. The next two consecutive rows must have the same fields in the same order. A repeat of the damaged label on that connection blocks recovery, even in an oversized or unfinished row in the retained input. Neither type of row is exported. Unconfirmed rows, other invalid rows and nonmeasurement lines are skipped. The save confirmation reports nonzero counts of recovered and skipped rows.
+
+**CSV output:** The UTF-8 header starts with `Sample`, followed by selected signals in first-seen order. `Sample` numbers valid input rows from 1 before signal selection. Rows with no selected values are omitted, so sample numbers can have gaps. Numeric values keep their original text and precision. Cells stay blank for missing values and before a signal first appears. Unnamed fields use their position (`Signal 1`, `Signal 2`, …). A trailing comma or tab adds a blank positional field that counts toward first-seen column order. Formula-like headers get a leading `_`; duplicate titles get suffixes such as `_2`.
 
 ## Troubleshooting
 

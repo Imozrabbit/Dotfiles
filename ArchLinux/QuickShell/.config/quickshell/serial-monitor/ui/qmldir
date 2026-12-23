@@ -6,3 +6,4 @@ ActionButton 1.0 ActionButton.qml
 Field 1.0 Field.qml
 Picker 1.0 Picker.qml
 LogAction 1.0 LogAction.qml
+CsvSignalPicker 1.0 CsvSignalPicker.qml

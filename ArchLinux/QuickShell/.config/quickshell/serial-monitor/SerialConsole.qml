@@ -77,7 +77,7 @@ Rectangle {
                     visible: panel.plotting
                     flat: true
                     text: checked ? "Resume" : "Pause"
-                    hint: text + " plot display"
+                    hint: checked ? "Resume live plot and reset zoom" : "Pause plot display"
                     iconOnly: panel.compact
                     horizontalPadding: panel.compact ? 0 : 9
                     checked: panel.session.plot.paused
@@ -85,18 +85,6 @@ Rectangle {
                     glyphColor: checked ? Theme.amber : ink
                     onClicked: panel.session.plot.paused = !panel.session.plot.paused
                 }
-                ActionButton {
-                    objectName: "plotClear"
-                    visible: panel.plotting
-                    text: "Clear"
-                    hint: "Clear plot history"
-                    flat: true
-                    iconOnly: panel.compact
-                    horizontalPadding: panel.compact ? 0 : 9
-                    glyph: Theme.clear
-                    onClicked: panel.session.plot.clear()
-                }
-
                 Glyph {
                     visible: !panel.plotting && !panel.compact
                     path: Theme.search
@@ -161,12 +149,18 @@ Rectangle {
                     onClicked: panel.session.output.paused = !panel.session.output.paused
                 }
                 ActionButton {
-                    visible: !panel.plotting
                     objectName: "clearButton"
-                    hint: "Clear history"
+                    text: "Clear"
+                    hint: "Clear monitor and plotter history for this port"
+                    Accessible.name: hint
                     flat: true
+                    iconOnly: !panel.plotting || panel.compact
+                    horizontalPadding: iconOnly ? 0 : 9
                     glyph: Theme.clear
-                    onClicked: panel.session.output.clear()
+                    onClicked: {
+                        panel.session.output.clear();
+                        panel.session.plot.clear();
+                    }
                 }
             }
         }

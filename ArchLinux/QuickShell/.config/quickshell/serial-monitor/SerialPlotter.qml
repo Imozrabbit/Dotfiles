@@ -11,7 +11,9 @@ ColumnLayout {
     required property SerialSession session
     readonly property alias graph: chart
     readonly property bool small: height < 145
-    readonly property double sample: hover.hovered && chart.width > 0 ? Math.round(chart.firstSample + (chart.lastSample - chart.firstSample) * Math.max(0, Math.min(1, hover.point.position.x / chart.width))) : chart.lastSample
+    readonly property double firstTick: Math.ceil(chart.firstSample)
+    readonly property double lastTick: Math.floor(chart.lastSample)
+    readonly property double sample: pointer.containsMouse && chart.width > 0 ? Math.max(firstTick, Math.min(lastTick, Math.round(chart.firstSample + (chart.lastSample - chart.firstSample) * pointer.mouseX / chart.width))) : lastTick
     property list<string> values
     // Retain small differences even when both limits have a large DC offset.
     readonly property int digits: Math.min(17, Math.max(6, 4 + Math.ceil(Math.log10(Math.max(Math.abs(chart.minimum), Math.abs(chart.maximum))) - Math.log10(chart.maximum - chart.minimum))))
@@ -19,6 +21,11 @@ ColumnLayout {
     function tick(value: double): string {
         const rounded = Number(value.toPrecision(digits));
         return String(Number.isFinite(rounded) ? rounded : value);
+    }
+
+    function sampleX(index: double): double {
+        const span = chart.lastSample - chart.firstSample;
+        return span ? chart.width * (index - chart.firstSample) / span : chart.width / 2;
     }
 
     spacing: 0
@@ -34,6 +41,11 @@ ColumnLayout {
         target: root.session.plot
         function onFrameChanged(): void {
             chart.refresh(root.session.plot);
+        }
+        function onPausedChanged(): void {
+            // Resume may have no pending frame to refresh.
+            if (!root.session.plot.paused)
+                chart.resetView();
         }
     }
 
@@ -132,7 +144,7 @@ ColumnLayout {
         Tick {
             visible: chart.lastSample > 0
             text: "Sample " + root.sample
-            color: hover.hovered ? Theme.accent : Theme.secondary
+            color: pointer.containsMouse ? Theme.accent : Theme.secondary
         }
     }
 
@@ -153,6 +165,7 @@ ColumnLayout {
         }
 
         Item {
+            id: plotArea
             anchors.fill: parent
             anchors.leftMargin: Math.max(44, topTick.implicitWidth, bottomTick.implicitWidth) + 8
             visible: chart.lastSample > 0
@@ -177,9 +190,9 @@ ColumnLayout {
                 model: 5
                 Rectangle {
                     required property int index
-                    width: parent.width
+                    width: plotArea.width
                     height: 1
-                    y: Math.round(index * (parent.height - 1) / 4)
+                    y: Math.round(index * (plotArea.height - 1) / 4)
                     color: Theme.line
                 }
             }
@@ -187,41 +200,63 @@ ColumnLayout {
                 model: 3
                 Tick {
                     required property int index
-                    visible: parent.height > 90 && root.digits < 17
-                    anchors.right: parent.left
+                    visible: plotArea.height > 90 && root.digits < 17
+                    anchors.right: plotArea.left
                     anchors.rightMargin: 8
-                    y: (index + 1) * parent.height / 4 - height / 2
+                    y: (index + 1) * plotArea.height / 4 - height / 2
                     text: root.tick(chart.maximum * ((3 - index) / 4) + chart.minimum * ((index + 1) / 4))
                 }
             }
             Tick {
-                visible: !root.small && chart.firstSample !== chart.lastSample
+                visible: !root.small && root.firstTick !== root.lastTick
                 anchors.top: parent.bottom
                 anchors.topMargin: 3
-                text: chart.firstSample
+                x: root.sampleX(root.firstTick)
+                text: root.firstTick
             }
             Tick {
                 visible: !root.small
                 anchors.top: parent.bottom
                 anchors.topMargin: 3
-                x: chart.firstSample === chart.lastSample ? (parent.width - width) / 2 : parent.width - width
-                text: chart.lastSample
+                x: Math.max(0, Math.min(parent.width - width, root.sampleX(root.lastTick) - (root.firstTick === root.lastTick ? width / 2 : width)))
+                text: root.lastTick
             }
             PlotGraph {
                 id: chart
                 objectName: "plotGraph"
                 anchors.fill: parent
                 onChartChanged: root.values = valuesAt(root.sample)
-                HoverHandler {
-                    id: hover
-                    cursorShape: Qt.CrossCursor
+                MouseArea {
+                    id: pointer
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.CrossCursor
+                    property point previous
+
+                    onWheel: wheel => {
+                        if (width <= 0 || height <= 0)
+                            return;
+                        const vertical = (wheel.modifiers & Qt.ControlModifier) !== 0;
+                        const anchor = vertical ? 1 - wheel.y / height : wheel.x / width;
+                        const steps = wheel.angleDelta.y / 120 || wheel.pixelDelta.y / 60;
+                        if (chart.zoom(anchor, steps, vertical))
+                            root.session.plot.paused = true;
+                    }
+                    onPressed: mouse => previous = Qt.point(mouse.x, mouse.y)
+                    onPositionChanged: mouse => {
+                        if (!pressed || width <= 0 || height <= 0)
+                            return;
+                        chart.pan((mouse.x - previous.x) / width, (mouse.y - previous.y) / height);
+                        previous = Qt.point(mouse.x, mouse.y);
+                    }
+                    onDoubleClicked: chart.resetView()
                 }
                 Rectangle {
-                    visible: hover.hovered
+                    visible: pointer.containsMouse
                     width: 1
                     height: parent.height
                     color: Theme.secondary
-                    x: chart.firstSample === chart.lastSample ? chart.width / 2 : chart.width * (root.sample - chart.firstSample) / (chart.lastSample - chart.firstSample)
+                    x: root.sampleX(root.sample)
                 }
             }
         }

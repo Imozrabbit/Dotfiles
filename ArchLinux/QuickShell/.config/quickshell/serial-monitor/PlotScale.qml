@@ -50,7 +50,8 @@ RowLayout {
         objectName: "autoY"
         flat: true
         text: "Auto Y"
-        hint: "Fit visible signals"
+        hint: root.graph.yZoomed ? "Y zoom active · Double-click plot to restore scale" : "Fit visible signals"
+        opacity: checked && root.graph.yZoomed ? 0.5 : 1
         horizontalPadding: 7
         checked: true
         checkable: true

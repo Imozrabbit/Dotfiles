@@ -14,9 +14,16 @@ Rectangle {
     readonly property bool dense: height < 360
     readonly property int inset: dense ? 8 : compact ? 12 : 18
     property string logMessage: ""
+    readonly property bool needsCsvChoice: session.log.recordingCsv || session.log.savingCsv || session.log.csvPending
+    property bool closeAfterCsv: false
+    property bool closingWindow: false
+    signal csvCloseReady(bool wholeWindow)
 
     color: Theme.window
     Component.onCompleted: refreshPorts()
+    // Switching tabs during an asynchronous scan or save abandons the close request.
+    onVisibleChanged: if (!visible)
+        closeAfterCsv = false
 
     function refreshPorts(): void {
         const previous = session.connectedPath || portPicker.currentValue;
@@ -26,11 +33,29 @@ Rectangle {
     }
 
     function canClose(): bool {
+        if (csvPicker.visible)
+            return false;
         if (session.pendingWriteBytes === 0)
             return true;
         statusRow.waitingForSend = true;
         statusRow.dismissed = false;
         return false;
+    }
+
+    function requestCsvClose(wholeWindow: bool): void {
+        closeAfterCsv = true;
+        closingWindow = wholeWindow;
+        if (session.log.recordingCsv) {
+            if (!session.log.stopRecording(true))
+                closeAfterCsv = false;
+        } else if (session.log.csvPending && !session.log.savingCsv) {
+            csvPicker.open();
+        }
+    }
+
+    function finishCsvClose(): void {
+        closeAfterCsv = false;
+        Qt.callLater(csvCloseReady, closingWindow);
     }
 
     Connections {
@@ -49,6 +74,81 @@ Rectangle {
         id: messageTimer
         interval: 6000
         onTriggered: receiver.logMessage = ""
+    }
+
+    function showSaved(message: string, path: string): void {
+        const recovered = session.log.recoveredRows();
+        const skipped = session.log.skippedRows();
+        const rows = count => count + (count === 1 ? " row" : " rows");
+        const details = [];
+        if (recovered)
+            details.push(rows(recovered) + " recovered");
+        if (skipped)
+            details.push(rows(skipped) + " skipped");
+        logMessage = message + (details.length ? "(" + details.join(", ") + ") " : "") + path;
+        messageTimer.restart();
+    }
+
+    CsvSignalPicker {
+        id: csvPicker
+        closing: receiver.closeAfterCsv
+        inputPath: receiver.session.log.recordingPath + ".part"
+        onKeepInput: {
+            if (receiver.session.log.keepCsvInput()) {
+                accepted = true;
+                close();
+                receiver.logMessage = "Closed without CSV export. Input path: " + inputPath;
+                receiver.finishCsvClose();
+            }
+        }
+        onSubmitted: selected => {
+            const log = receiver.session.log;
+            if (log.retryCsvScan() || log.exportCsv(selected)) {
+                accepted = true;
+                close();
+            } else {
+                error = receiver.session.log.errorString;
+            }
+        }
+        onCanceled: {
+            receiver.closeAfterCsv = false;
+            if (fromRecording)
+                receiver.logMessage = "Recording stopped. Select Export CSV to finish saving.";
+            else
+                receiver.session.log.cancelCsvSnapshot();
+        }
+    }
+
+    Connections {
+        target: receiver.session.log
+        function onCsvStateChanged(): void {
+            const log = receiver.session.log;
+            messageTimer.stop();
+            if (log.savingCsv) {
+                if (!log.csvPending)
+                    csvPicker.load([], true);
+                receiver.logMessage = log.csvPending ? "Saving CSV…" : "Reading CSV signals…";
+            } else {
+                receiver.logMessage = "";
+                if (log.csvPending && log.errorString) {
+                    csvPicker.error = log.errorString;
+                    if (receiver.closeAfterCsv && receiver.visible)
+                        csvPicker.open();
+                } else if (log.errorString) {
+                    receiver.closeAfterCsv = false;
+                }
+            }
+        }
+        function onCsvReady(columns: list<var>, fromRecording: bool): void {
+            csvPicker.load(columns, fromRecording);
+            if (receiver.visible)
+                csvPicker.open();
+        }
+        function onCsvSaved(path: string, fromRecording: bool): void {
+            receiver.showSaved(fromRecording ? "Saved recording: " : "Saved log: ", path);
+            if (fromRecording && receiver.closeAfterCsv)
+                receiver.finishCsvClose();
+        }
     }
 
     ColumnLayout {
@@ -220,26 +320,33 @@ Rectangle {
             }
             LogAction {
                 recorder: false
+                enabled: !receiver.session.log.savingCsv
+                csvAvailable: !receiver.session.log.csvPending
                 compact: receiver.compact
-                onTriggered: binary => {
+                onTriggered: formatIndex => {
                     statusRow.dismissed = false;
-                    const path = receiver.session.saveSnapshot(binary);
-                    if (path) {
-                        receiver.logMessage = "Saved log: " + path;
-                        messageTimer.restart();
-                    }
+                    const path = receiver.session.saveSnapshot(formatIndex, true);
+                    if (path)
+                        receiver.showSaved("Saved log: ", path);
                 }
             }
             LogAction {
                 recorder: true
                 recording: receiver.session.log.recording
+                pendingCsv: receiver.session.log.csvPending
+                enabled: !receiver.session.log.savingCsv
                 compact: receiver.compact
-                onTriggered: binary => {
+                onTriggered: formatIndex => {
                     statusRow.dismissed = false;
                     const log = receiver.session.log;
-                    const wasRecording = log.recording;
-                    if (wasRecording ? log.stopRecording() : log.startRecording(binary)) {
-                        receiver.logMessage = (wasRecording ? "Saved recording: " : "Recording: ") + log.recordingPath;
+                    if (log.csvPending) {
+                        if (!log.retryCsvScan())
+                            csvPicker.open();
+                    } else if (log.recording) {
+                        if (log.stopRecording(true) && !log.savingCsv)
+                            receiver.showSaved("Saved recording: ", log.recordingPath);
+                    } else if (log.startRecording(formatIndex)) {
+                        receiver.logMessage = "Recording: " + log.recordingPath;
                         messageTimer.restart();
                     }
                 }

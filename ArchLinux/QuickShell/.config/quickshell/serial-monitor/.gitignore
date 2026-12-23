@@ -15,6 +15,7 @@
 !/ui/Glyph.qml
 !/ui/Hint.qml
 !/ui/LogAction.qml
+!/ui/CsvSignalPicker.qml
 !/ui/Picker.qml
 !/ui/Theme.qml
 !/ui/qmldir

@@ -6,8 +6,10 @@ Rectangle {
 
     required property bool recorder
     property bool recording: false
+    property bool pendingCsv: false
+    property bool csvAvailable: true
     property bool compact: false
-    signal triggered(bool binary)
+    signal triggered(int formatIndex)
 
     implicitHeight: 34
     implicitWidth: controls.implicitWidth + 2
@@ -22,17 +24,28 @@ Rectangle {
 
         ActionButton {
             objectName: group.recorder ? "recordButton" : "saveLogButton"
-            text: group.recording ? "Stop recording" : group.recorder ? "Record" : "Save log"
+            text: group.pendingCsv ? "Export CSV" : group.recording ? "Stop recording" : group.recorder ? "Record" : "Save log"
+            enabled: format.currentIndex !== 2 || group.csvAvailable
             flat: true
             iconOnly: group.compact
             horizontalPadding: iconOnly ? 0 : 12
             implicitWidth: iconOnly ? 38 : implicitContentWidth + 2 * horizontalPadding
-            glyph: !group.recorder ? Theme.save : group.recording ? "M6 6h12v12H6z" : "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0"
-            filled: group.recorder
-            glyphColor: group.recorder ? Theme.red : Theme.secondary
+            glyph: !group.recorder || group.pendingCsv ? Theme.save : group.recording ? "M6 6h12v12H6z" : "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0"
+            filled: group.recorder && !group.pendingCsv
+            glyphColor: group.pendingCsv ? Theme.accent : group.recorder ? Theme.red : Theme.secondary
             ink: group.recording ? Theme.red : Theme.text
-            hint: group.recording ? "Stop and save recording" : group.recorder ? (format.currentIndex ? "Record raw bytes" : "Record UTF-8 text") : (format.currentIndex ? "Save up to 64 KiB of the latest raw bytes" : "Save retained UTF-8 text, including filtered lines")
-            onClicked: group.triggered(format.currentIndex === 1)
+            hint: {
+                if (group.pendingCsv)
+                    return "Choose signals from the stopped recording";
+                if (group.recording)
+                    return format.currentIndex === 2 ? "Stop recording and choose CSV signals" : "Stop and save recording";
+                if (format.currentIndex === 2)
+                    return group.recorder ? "Record measurements and choose signals when stopped" : "Choose retained signals to save as CSV";
+                if (group.recorder)
+                    return format.currentIndex ? "Record raw bytes" : "Record UTF-8 text";
+                return format.currentIndex ? "Save up to 64 KiB of the latest raw bytes" : "Save retained UTF-8 text, including filtered lines";
+            }
+            onClicked: group.triggered(format.currentIndex)
         }
         Rectangle {
             implicitWidth: 1
@@ -49,10 +62,10 @@ Rectangle {
             rightPadding: group.recording ? 8 : 26
             font.family: Theme.mono
             font.pixelSize: 12
-            model: ["UTF-8 text (.txt)", "Raw bytes (.bin)"]
+            model: ["UTF-8 text (.txt)", "Raw bytes (.bin)", "Measurements (.csv)"]
             currentIndex: group.recorder ? 1 : 0
-            displayText: currentIndex ? "BIN" : "TXT"
-            enabled: !group.recording
+            displayText: ["TXT", "BIN", "CSV"][currentIndex] ?? ""
+            enabled: !group.recording && !group.pendingCsv
             hint: Accessible.name + ": " + currentText
         }
     }

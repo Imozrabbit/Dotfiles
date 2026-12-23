@@ -24,13 +24,23 @@ FloatingWindow {
     Connections {
         target: window.contentItem.Window.window
         function onClosing(event: CloseEvent): void {
-            // Check every queue before disconnecting any of the other tabs.
-            for (let i = 0; i < portTabs.count; ++i) {
-                if (!(portTabs.itemAt(i) as PortTab).pane.canClose()) {
+            // Keep the active picker in front and check every send before stopping a recording.
+            let csvTab = -1;
+            for (let offset = 0; offset < portTabs.count; ++offset) {
+                const i = (portTabs.currentIndex + offset) % portTabs.count;
+                const pane = (portTabs.itemAt(i) as PortTab).pane;
+                if (!pane.canClose()) {
                     portTabs.setCurrentIndex(i);
                     event.accepted = false;
                     return;
                 }
+                if (csvTab < 0 && pane.needsCsvChoice)
+                    csvTab = i;
+            }
+            if (csvTab >= 0) {
+                window.requestCsvChoice(csvTab, true);
+                event.accepted = false;
+                return;
             }
             for (let i = 0; i < portTabs.count; ++i) {
                 if (!window.finishTab(i)) {
@@ -40,6 +50,15 @@ FloatingWindow {
                 }
             }
         }
+    }
+
+    function requestCsvChoice(index: int, wholeWindow: bool): bool {
+        const pane = (portTabs.itemAt(index) as PortTab).pane;
+        if (!pane.needsCsvChoice)
+            return false;
+        portTabs.setCurrentIndex(index);
+        pane.requestCsvClose(wholeWindow);
+        return true;
     }
 
     function finishTab(index: int): bool {
@@ -53,7 +72,7 @@ FloatingWindow {
     function closeTab(index: int): void {
         if (tabModel.count <= 1 || index < 0)
             return;
-        if (!(portTabs.itemAt(index) as PortTab).pane.canClose() || !finishTab(index)) {
+        if (!(portTabs.itemAt(index) as PortTab).pane.canClose() || requestCsvChoice(index, false) || !finishTab(index)) {
             portTabs.setCurrentIndex(index);
             return;
         }
@@ -82,6 +101,12 @@ FloatingWindow {
             parent: pages
             anchors.fill: parent
             visible: tab.checked
+            onCsvCloseReady: wholeWindow => {
+                if (wholeWindow)
+                    window.contentItem.Window.window.close();
+                else
+                    window.closeTab(tab.index);
+            }
         }
 
         text: pane.portName || "Port " + tabNumber
