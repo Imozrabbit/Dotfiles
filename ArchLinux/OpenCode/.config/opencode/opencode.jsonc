@@ -9,6 +9,21 @@
         "todo": true,
         "subagent_depth": 3
     },
+    "mcp": {
+        "servers": {
+            "matlab": {
+                "type": "local",
+                "disabled": true,
+                "command": [
+                    "/home/Zrabbit/.config/shell/script/Application_Launcher/matlab",
+                    "--mcp",
+                    "--matlab-session-mode=auto",
+                    "--matlab-display-mode=nodesktop",
+                    "--initial-working-folder=/home/Zrabbit/Projects/Matlab"
+                ]
+            }
+        }
+    },
     "commands": {
         "review": {
             "description": "Independent code review",
