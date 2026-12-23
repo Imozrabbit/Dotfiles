@@ -68,3 +68,10 @@ export QT_QPA_PLATFORMTHEME=qt5ct:qt6ct
 
 #------------------- RTK -------------------#
 export RTK_TELEMETRY_DISABLED=1
+
+#----------------- DARKLINE -----------------#
+export READER_DISABLE_UPDATES=1
+export READER_OCR_MODELS="${XDG_DATA_HOME:-$HOME/.local/share}/anomaly.darkline/ocr-models"
+
+#------------------- BUN -------------------#
+export BUN_INSTALL_CACHE_DIR="$XDG_CACHE_HOME/bun/install/cache"
